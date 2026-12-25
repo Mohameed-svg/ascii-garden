@@ -303,12 +303,11 @@
         const result = await backupAPI.restoreBackup(validatedBackup);
         const error = resultError(result);
         if (error) throw new Error(error);
-        if (result === false || (result && typeof result === 'object' && (result.ok === false || result.success === false))) {
-          throw new Error('Não foi possível restaurar o backup.');
-        }
+        const restored = result === true || (result && typeof result === 'object'
+          && (result.ok === true || result.success === true));
+        if (!restored) throw new Error('Não foi possível confirmar a restauração do backup.');
         announce('Backup restaurado com sucesso.', 'success');
-        clearPreview();
-        refreshLastBackup();
+        document.defaultView.location.reload();
       } catch (error) {
         restoreButton.disabled = !validatedBackup || !confirmInput.checked;
         announce(error && error.message ? error.message : 'Não foi possível restaurar o backup.', 'error');

@@ -32,6 +32,11 @@ class MockElement {
 }
 
 class MockDocument {
+  constructor() {
+    this.reloadCount = 0;
+    this.defaultView = { location: { reload: () => { this.reloadCount += 1; } } };
+  }
+
   createElement(tagName) { return new MockElement(tagName, this); }
   createTextNode(text) { return { textContent: String(text), fullText: String(text) }; }
 }
@@ -119,9 +124,9 @@ test('previews the ASCII Garden envelope and records the latest export date', as
   assert.match(find('backup-ui__last-backup').textContent, /25 de dez\. de 2026/);
 });
 
-test('restore is gated by explicit confirmation after successful validation', async () => {
+test('restore is gated by explicit confirmation and reloads after successful validation', async () => {
   let restores = 0;
-  const { find } = setup({
+  const { find, container } = setup({
     async validateBackup() { return true; },
     async restoreBackup(data) { restores += 1; assert.deepEqual(data, validBackup); return { ok: true }; }
   });
@@ -137,6 +142,7 @@ test('restore is gated by explicit confirmation after successful validation', as
   assert.equal(restore.disabled, false);
   await restore.click();
   assert.equal(restores, 1);
+  assert.equal(container.ownerDocument.reloadCount, 1);
   assert.equal(find('backup-ui__status').textContent, 'Backup restaurado com sucesso.');
 });
 
@@ -165,4 +171,21 @@ test('validation, export, and restore failures are announced clearly', async () 
   await confirmation.dispatch('change');
   await successfulSetup.find('backup-ui__button--restore').click();
   assert.equal(successfulSetup.find('backup-ui__status').textContent, 'Falha na restauração.');
+  assert.equal(successfulSetup.container.ownerDocument.reloadCount, 0);
+});
+
+test('does not report success or reload when restore returns an ambiguous result', async () => {
+  const { find, container } = setup({
+    async validateBackup() { return { ok: true }; },
+    async restoreBackup() { return { restored: true }; }
+  });
+  const input = find('backup-ui__file');
+  input.files = [makeFile('garden.json', JSON.stringify(validBackup))];
+  await input.dispatch('change');
+  const confirmation = find('backup-ui__confirm');
+  confirmation.checked = true;
+  await confirmation.dispatch('change');
+  await find('backup-ui__button--restore').click();
+  assert.equal(find('backup-ui__status').textContent, 'Não foi possível confirmar a restauração do backup.');
+  assert.equal(container.ownerDocument.reloadCount, 0);
 });

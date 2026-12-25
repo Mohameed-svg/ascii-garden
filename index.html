@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#090a09" />
+    <meta name="description" content="Focus a little. Grow something beautiful. Cultivate your focus and grow binary trees in a quiet, browser-based garden." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="ASCII Garden — Beta" />
+    <meta property="og:description" content="Focus a little. Grow something beautiful. A quiet garden for your focused time." />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="ASCII Garden — Beta" />
+    <meta name="twitter:description" content="Focus a little. Grow something beautiful." />
+    <title>ASCII Garden</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="#inicio" aria-label="ASCII Garden Beta, início">
+          <span class="brand-mark" aria-hidden="true">[+]</span>
+          <span>ASCII <span class="brand-light">GARDEN</span></span>
+          <span class="beta-label">BETA</span>
+        </a>
+        <nav class="primary-nav" aria-label="Navegação principal">
+          <a href="#garden">Garden</a>
+          <a href="#focus">Focus</a>
+          <a href="#library">Library</a>
+        </nav>
+        <span class="header-note"><span class="status-dot" aria-hidden="true"></span> um espaço para cultivar atenção</span>
+      </header>
+
+      <main id="inicio">
+        <section class="garden" id="garden" aria-labelledby="page-title">
+          <div class="intro">
+            <p class="eyebrow">SEU JARDIM, SEU RITMO</p>
+            <h1 id="page-title">Cresça com <span>presença.</span></h1>
+            <p class="intro-copy">Um pouco de foco, todos os dias.<br class="mobile-break" /> O resto encontra seu caminho.</p>
+          </div>
+
+          <div class="tree-stage">
+            <div class="stage-label" aria-hidden="true"><span>EST. 001</span><span>┈┈┈┈┈┈┈┈┈┈</span><span>EM CULTIVO</span></div>
+            <div class="tree-art-scroll" tabindex="0" aria-label="Arte binária da árvore; role horizontalmente para ver toda a composição">
+              <pre class="ascii-tree" aria-label="Árvore digital formada apenas por zeros, uns e espaços" role="img"></pre>
+            </div>
+            <div class="ground-line" aria-hidden="true"></div>
+            <div class="tree-caption">
+              <div>
+                <p class="caption-label">ESPÉCIE</p>
+                <h2 id="tree-species-name">Ancient Oak</h2>
+              </div>
+              <div class="growth">
+                <p class="caption-label">ESTÁGIO ATUAL</p>
+                <p class="growth-value"><span class="growth-symbol" aria-hidden="true">◌</span> <span id="tree-stage-name">Seedling</span> <span class="growth-muted">· Lv <span id="tree-stage-level">01</span></span></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="library-panel" id="library" aria-labelledby="library-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CRESÇA NO SEU RITMO</p>
+              <h2 id="library-title">TREE LIBRARY</h2>
+            </div>
+            <span class="panel-index">3 SPECIES</span>
+          </div>
+          <div class="tree-library" id="tree-library">
+            <button class="tree-card is-selected" type="button" data-tree-id="ancient-oak" aria-pressed="true">
+              <span class="tree-card-top"><span class="tree-card-name">Ancient Oak</span><span class="tree-card-stage">Seedling</span></span>
+              <span class="tree-card-subtitle">carvalho antigo</span>
+              <pre class="tree-preview" aria-hidden="true"></pre>
+              <span class="tree-card-action">SELECTED</span>
+            </button>
+            <button class="tree-card" type="button" data-tree-id="pine-tree" aria-pressed="false">
+              <span class="tree-card-top"><span class="tree-card-name">Pine Tree</span><span class="tree-card-stage">Seedling</span></span>
+              <span class="tree-card-subtitle">pinheiro</span>
+              <pre class="tree-preview" aria-hidden="true"></pre>
+              <span class="tree-card-action">SELECT TREE</span>
+            </button>
+            <button class="tree-card" type="button" data-tree-id="bonsai" aria-pressed="false">
+              <span class="tree-card-top"><span class="tree-card-name">Bonsai</span><span class="tree-card-stage">Seedling</span></span>
+              <span class="tree-card-subtitle">bonsai</span>
+              <pre class="tree-preview" aria-hidden="true"></pre>
+              <span class="tree-card-action">SELECT TREE</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="focus-panel" id="focus" aria-labelledby="focus-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">MOMENTO PRESENTE</p>
+              <h2 id="focus-title">Sessão de foco</h2>
+            </div>
+            <span class="panel-index">FOCUS / 001</span>
+          </div>
+
+          <div class="focus-layout">
+            <div class="focus-controls" id="focus-controls">
+              <label class="field-label" for="activity-select">O que você vai fazer?</label>
+              <select id="activity-select">
+                <option value="Estudo">Estudo</option>
+                <option value="Programação">Programação</option>
+                <option value="Leitura">Leitura</option>
+                <option value="Trabalho">Trabalho</option>
+                <option value="Outra atividade">Outra atividade</option>
+              </select>
+
+              <p class="timer-label">TEMPO DE FOCO</p>
+              <p class="timer-display" id="focus-timer" aria-live="off">00:00:00</p>
+              <p class="session-status" id="session-status" role="status" aria-live="polite">Escolha uma atividade para começar.</p>
+
+              <div class="timer-actions">
+                <button class="button button-primary" id="start-session" type="button">Iniciar foco <span aria-hidden="true">→</span></button>
+                <button class="button" id="pause-session" type="button" hidden>Pausar</button>
+                <button class="button button-primary" id="resume-session" type="button" hidden>Continuar <span aria-hidden="true">→</span></button>
+                <button class="button button-quiet" id="finish-session" type="button" hidden>Finalizar sessão</button>
+              </div>
+            </div>
+
+            <div class="growth-card">
+              <div class="growth-card-heading">
+                <div>
+                  <p class="caption-label">CRESCIMENTO DA ÁRVORE</p>
+                  <h3 id="progress-stage-name">Seedling</h3>
+                </div>
+                <span class="progress-level" id="progress-stage-level">LEVEL 01</span>
+              </div>
+              <div class="progress-copy">
+                <span id="progress-points">0 pontos</span>
+                <span id="progress-next-label">Próximo estágio: Sprout</span>
+              </div>
+              <div class="progress-track" id="growth-progress" role="progressbar" aria-label="Progresso para o próximo estágio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="progress-fill" id="growth-progress-fill"></span>
+              </div>
+              <p class="growth-hint" id="growth-hint">Cada minuto completo de foco rende 1 ponto.</p>
+            </div>
+          </div>
+
+          <p class="milestone-message" id="milestone-message" role="status" aria-live="polite" hidden></p>
+
+          <div class="stats-grid" aria-label="Estatísticas do jardim">
+            <div class="stat-card"><p class="caption-label">TEMPO TOTAL</p><p id="stat-focus">00:00:00</p></div>
+            <div class="stat-card"><p class="caption-label">PONTOS</p><p id="stat-points">0</p></div>
+            <div class="stat-card"><p class="caption-label">SESSÕES</p><p id="stat-sessions">0</p></div>
+            <div class="stat-card"><p class="caption-label">ESTÁGIO</p><p id="stat-stage">Seedling</p></div>
+          </div>
+        </section>
+
+        <section class="history-panel" aria-labelledby="history-title">
+          <div class="section-heading history-heading">
+            <div>
+              <p class="eyebrow">SEU CAMINHO</p>
+              <h2 id="history-title">Sessões concluídas</h2>
+            </div>
+            <span class="history-count" id="history-count">0 registros</span>
+          </div>
+          <p class="history-empty" id="history-empty">Suas sessões concluídas vão aparecer aqui.</p>
+          <ol class="history-list" id="history-list" aria-label="Histórico de sessões"></ol>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <span>ASCII GARDEN</span>
+        <span>feito para crescer devagar <span aria-hidden="true">↗</span></span>
+        <p class="storage-note">Your garden is currently saved in this browser. Cross-device synchronization is not available in this beta.</p>
+      </footer>
+    </div>
+
+    <dialog class="onboarding-dialog" id="onboarding-dialog" aria-label="ASCII Garden onboarding">
+      <section class="welcome-screen" id="welcome-screen">
+        <p class="eyebrow">A QUIETER WAY TO GROW</p>
+        <p class="welcome-brand">ASCII <span>GARDEN</span></p>
+        <h1 id="welcome-title">Focus a little.<br /><span>Grow something beautiful.</span></h1>
+        <p class="welcome-copy">Choose a tree, give your attention to one thing, and watch your time take root.</p>
+        <button class="button button-primary welcome-start" id="begin-onboarding" type="button">Start growing <span aria-hidden="true">→</span></button>
+      </section>
+
+      <section class="tutorial-screen" id="tutorial-screen" aria-live="polite" hidden>
+        <div class="tutorial-topline"><p class="eyebrow">A SHORT WALK THROUGH YOUR GARDEN</p><span class="tutorial-count" id="tutorial-count">01 / 04</span></div>
+        <div class="tutorial-progress" aria-hidden="true"><span id="tutorial-progress-fill"></span></div>
+        <article class="tutorial-step" data-tutorial-step="1">
+          <p class="tutorial-kicker">01 · CHOOSE A TREE</p>
+          <h2>Choose a tree</h2>
+          <p>Pick Ancient Oak, Pine Tree, or Bonsai from the library. Each tree keeps its own growth.</p>
+        </article>
+        <article class="tutorial-step" data-tutorial-step="2" hidden>
+          <p class="tutorial-kicker">02 · FOCUS</p>
+          <h2>Give one thing your attention</h2>
+          <p>Choose an activity and start a session. Pause whenever you need to; paused time does not count.</p>
+        </article>
+        <article class="tutorial-step" data-tutorial-step="3" hidden>
+          <p class="tutorial-kicker">03 · GROW</p>
+          <h2>Small moments add up</h2>
+          <p>Each full minute of focus earns one growth point for the tree you chose when the session began.</p>
+        </article>
+        <article class="tutorial-step" data-tutorial-step="4" hidden>
+          <p class="tutorial-kicker">04 · YOUR GARDEN</p>
+          <h2>See what your time has grown</h2>
+          <p>Follow each tree’s stage and progress, then revisit your focus time and completed sessions.</p>
+        </article>
+        <div class="tutorial-actions">
+          <button class="button button-quiet tutorial-back" id="tutorial-back" type="button">Back</button>
+          <button class="button button-quiet tutorial-skip" id="tutorial-skip" type="button">Skip tutorial</button>
+          <button class="button button-primary" id="tutorial-next" type="button">Next <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog class="summary-dialog" id="session-summary" aria-labelledby="summary-title">
+      <div class="summary-topline"><p class="eyebrow">SESSION COMPLETE</p><span class="summary-mark" aria-hidden="true">01</span></div>
+      <h2 id="summary-title">Your focus took root.</h2>
+      <p class="summary-message" id="summary-message">Your focused time has been added to your tree.</p>
+      <dl class="summary-details">
+        <div><dt>Activity</dt><dd id="summary-activity"></dd></div>
+        <div><dt>Duration</dt><dd id="summary-duration"></dd></div>
+        <div><dt>Growth points</dt><dd id="summary-points"></dd></div>
+        <div><dt>Tree</dt><dd id="summary-tree"></dd></div>
+        <div><dt>Current stage</dt><dd id="summary-stage"></dd></div>
+      </dl>
+      <div class="summary-progress-block">
+        <div class="summary-progress-copy"><span>Tree progress</span><span id="summary-progress-label"></span></div>
+        <div class="progress-track" id="summary-progress" role="progressbar" aria-label="Tree growth progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="progress-fill" id="summary-progress-fill"></span></div>
+      </div>
+      <button class="button button-primary summary-close" id="summary-close" type="button" autofocus>Back to garden</button>
+    </dialog>
+  </body>
+</html>

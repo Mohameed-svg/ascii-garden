@@ -1,0 +1,31 @@
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+*.pem
+*.key
+*.p12
+*.pfx
+.dev.vars*
+.wrangler/
+
+# Editor, operating system, and temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.log
+*.tmp
+*.bak
+*.backup
+*.py[cod]
+__pycache__/
+.cache/
+
+# Optional local tooling output (the beta has no build step)
+node_modules/
+coverage/

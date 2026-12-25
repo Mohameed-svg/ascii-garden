@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050605" />
+    <title>Ancient Oak — Binary Art Gallery</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        background: #050605;
+        color: #e8ebe5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        background: radial-gradient(ellipse at 50% 35%, rgba(77, 91, 72, .11), transparent 48rem), #050605;
+      }
+      .preview-shell { width: min(100% - 48px, 1180px); margin: 0 auto; }
+      .preview-header {
+        display: flex;
+        min-height: 76px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        border-bottom: 1px solid #20241f;
+      }
+      .brand { color: #f0f2ee; font-size: 11px; letter-spacing: .13em; }
+      .brand span { color: #899484; }
+      .preview-index { color: #747a70; font-size: 9px; letter-spacing: .1em; }
+      main { padding: 42px 0 56px; }
+      .eyebrow { margin: 0; color: #858c81; font-size: 9px; letter-spacing: .18em; }
+      h1 { margin: 10px 0 0; color: #e9ece6; font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif; font-size: clamp(25px, 4vw, 38px); font-weight: 500; letter-spacing: -.05em; }
+      .subtitle { margin: 8px 0 0; color: #878d84; font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif; font-size: 13px; }
+      .stage-nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 25px 0 19px; }
+      .stage-nav a {
+        min-height: 34px;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 11px;
+        border: 1px solid #292e29;
+        border-radius: 3px;
+        color: #aeb5aa;
+        font-size: 9px;
+        text-decoration: none;
+      }
+      .stage-nav a:hover, .stage-nav a:focus-visible { border-color: #819079; color: #f0f2ee; outline: none; }
+      .art-gallery { display: grid; gap: 14px; }
+      .art-panel { min-width: 0; border: 1px solid #20251f; border-radius: 4px; background: rgba(255,255,255,.012); scroll-margin-top: 16px; }
+      .art-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 15px 18px 12px; border-bottom: 1px solid #1e221e; }
+      h2 { margin: 0; color: #e3e7df; font-size: 12px; font-weight: 400; }
+      .art-meta { color: #71786f; font-size: 9px; text-align: right; }
+      .art-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 12px 19px; scrollbar-color: #3d453a transparent; scrollbar-width: thin; }
+      .oak-art {
+        width: max-content;
+        min-width: 100%;
+        margin: 0;
+        color: #e7eae4;
+        font: 400 clamp(8px, .9vw, 9px)/1.16 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        letter-spacing: 0;
+        text-align: center;
+        white-space: pre;
+        text-shadow: 0 0 15px rgba(219,230,212,.1);
+      }
+      .preview-footer { display: flex; justify-content: space-between; gap: 16px; padding: 17px 0 0; color: #626960; font-size: 9px; letter-spacing: .04em; }
+      @media (max-width: 600px) {
+        .preview-shell { width: calc(100% - 28px); }
+        .preview-header { min-height: 64px; }
+        .preview-index { font-size: 8px; text-align: right; }
+        main { padding-top: 30px; }
+        .stage-nav { gap: 6px; margin-top: 20px; }
+        .stage-nav a { min-height: 32px; padding: 0 8px; font-size: 8px; }
+        .art-heading { align-items: flex-start; flex-direction: column; gap: 6px; padding: 13px; }
+        .art-meta { text-align: left; }
+        .art-scroll { padding: 14px 8px 17px; }
+        .preview-footer { flex-direction: column; gap: 7px; }
+      }
+    </style>
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <div class="preview-shell">
+      <header class="preview-header">
+        <div class="brand">ASCII <span>GARDEN</span></div>
+        <div class="preview-index">ART STUDY / ANCIENT OAK</div>
+      </header>
+      <main>
+        <p class="eyebrow">BINARY TREE ART · FIVE GROWTH STAGES</p>
+        <h1>Ancient Oak</h1>
+        <p class="subtitle">Compare the complete original artwork at each stage.</p>
+        <nav class="stage-nav" aria-label="Jump to a growth stage">
+          <a href="#stage-seedling">Seedling</a>
+          <a href="#stage-sprout">Sprout</a>
+          <a href="#stage-young-tree">Young Tree</a>
+          <a href="#stage-mature-tree">Mature Tree</a>
+          <a href="#stage-ancient-tree">Ancient Tree</a>
+        </nav>
+
+        <div class="art-gallery" id="oak-gallery">
+          <section class="art-panel" id="stage-seedling" data-oak-stage="seedling" aria-labelledby="title-seedling">
+            <div class="art-heading"><h2 id="title-seedling">Seedling</h2><span class="art-meta"></span></div>
+            <div class="art-scroll" tabindex="0" aria-label="Scrollable Seedling artwork"><pre class="oak-art" role="img"></pre></div>
+          </section>
+          <section class="art-panel" id="stage-sprout" data-oak-stage="sprout" aria-labelledby="title-sprout">
+            <div class="art-heading"><h2 id="title-sprout">Sprout</h2><span class="art-meta"></span></div>
+            <div class="art-scroll" tabindex="0" aria-label="Scrollable Sprout artwork"><pre class="oak-art" role="img"></pre></div>
+          </section>
+          <section class="art-panel" id="stage-young-tree" data-oak-stage="young-tree" aria-labelledby="title-young-tree">
+            <div class="art-heading"><h2 id="title-young-tree">Young Tree</h2><span class="art-meta"></span></div>
+            <div class="art-scroll" tabindex="0" aria-label="Scrollable Young Tree artwork"><pre class="oak-art" role="img"></pre></div>
+          </section>
+          <section class="art-panel" id="stage-mature-tree" data-oak-stage="mature-tree" aria-labelledby="title-mature-tree">
+            <div class="art-heading"><h2 id="title-mature-tree">Mature Tree</h2><span class="art-meta"></span></div>
+            <div class="art-scroll" tabindex="0" aria-label="Scrollable Mature Tree artwork"><pre class="oak-art" role="img"></pre></div>
+          </section>
+          <section class="art-panel" id="stage-ancient-tree" data-oak-stage="ancient-tree" aria-labelledby="title-ancient-tree">
+            <div class="art-heading"><h2 id="title-ancient-tree">Ancient Tree</h2><span class="art-meta"></span></div>
+            <div class="art-scroll" tabindex="0" aria-label="Scrollable Ancient Tree artwork"><pre class="oak-art" role="img"></pre></div>
+          </section>
+        </div>
+
+        <footer class="preview-footer">
+          <span>ART SOURCE: main.js · ANCIENT_OAK_ART</span>
+          <span>ONLY 0, 1 AND SPACES IN THE ARTWORKS</span>
+        </footer>
+      </main>
+    </div>
+    <script>
+      window.addEventListener('DOMContentLoaded', () => {
+        const names = {
+          seedling: 'Seedling',
+          sprout: 'Sprout',
+          'young-tree': 'Young Tree',
+          'mature-tree': 'Mature Tree',
+          'ancient-tree': 'Ancient Tree'
+        };
+        for (const panel of document.querySelectorAll('[data-oak-stage]')) {
+          const stage = panel.dataset.oakStage;
+          const artwork = ANCIENT_OAK_ART[stage];
+          const artNode = panel.querySelector('.oak-art');
+          const meta = panel.querySelector('.art-meta');
+          const rows = artwork.split('\n');
+          const digits = (artwork.match(/[01]/g) || []).length;
+          artNode.textContent = artwork;
+          artNode.setAttribute('aria-label', `Ancient Oak, ${names[stage]} stage, binary art`);
+          meta.textContent = `${rows.length} rows · ${digits.toLocaleString('en-US')} binary digits`;
+        }
+      });
+    </script>
+  </body>
+</html>

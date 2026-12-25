@@ -139,6 +139,153 @@
     return [...grouped.values()].sort((a, b) => a.key.localeCompare(b.key));
   }
 
+  function normalizeTaskCompletions(tasks) {
+    if (!Array.isArray(tasks)) return [];
+    const seenIds = new Set();
+    const completed = [];
+    for (const task of tasks) {
+      if (!task || typeof task !== 'object' || Array.isArray(task)) continue;
+      const id = typeof task.id === 'string' ? task.id.trim() : '';
+      const completedAt = timestampValue(task.completedAt);
+      if (!id || seenIds.has(id) || completedAt === null) continue;
+      seenIds.add(id);
+      const points = finiteNonnegative(task.rewardPoints);
+      completed.push({
+        id,
+        completedAt,
+        rewardPoints: task.rewardGranted === true && points !== null ? Math.floor(points) : 0
+      });
+    }
+    return completed;
+  }
+
+  function aggregateTaskCompletions(tasks) {
+    const grouped = new Map();
+    for (const task of tasks || []) {
+      if (!Number.isFinite(task?.completedAt)) continue;
+      const date = new Date(task.completedAt);
+      const key = localDayKey(date);
+      if (!grouped.has(key)) grouped.set(key, {
+        key,
+        date: localDayStart(date),
+        completedCount: 0,
+        pointsEarned: 0
+      });
+      const bucket = grouped.get(key);
+      bucket.completedCount += 1;
+      bucket.pointsEarned += task.rewardPoints;
+    }
+    return [...grouped.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  function aggregateTaskCompletionsByMonth(tasks) {
+    const grouped = new Map();
+    for (const task of tasks || []) {
+      if (!Number.isFinite(task?.completedAt)) continue;
+      const date = new Date(task.completedAt);
+      const key = localMonthKey(date);
+      if (!grouped.has(key)) grouped.set(key, {
+        key,
+        date: new Date(date.getFullYear(), date.getMonth(), 1),
+        completedCount: 0,
+        pointsEarned: 0
+      });
+      const bucket = grouped.get(key);
+      bucket.completedCount += 1;
+      bucket.pointsEarned += task.rewardPoints;
+    }
+    return [...grouped.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  function buildTaskCompletionSeries(tasks, periodId, now = Date.now()) {
+    const nowValue = timestampValue(now);
+    if (nowValue === null) return [];
+    const source = (Array.isArray(tasks) ? tasks : []).filter((task) =>
+      Number.isFinite(task?.completedAt) && task.completedAt <= nowValue
+    );
+    if (periodId === '7d') {
+      const start = getPeriodStart('7d', nowValue);
+      const lookup = new Map(aggregateTaskCompletions(source).map((day) => [day.key, day]));
+      return Array.from({ length: 7 }, (_, offset) => {
+        const date = addLocalDays(start, offset);
+        const key = localDayKey(date);
+        const found = lookup.get(key);
+        return {
+          key,
+          startDate: date,
+          endDate: date,
+          completedCount: found?.completedCount || 0,
+          pointsEarned: found?.pointsEarned || 0
+        };
+      });
+    }
+    if (periodId === '30d') {
+      const start = getPeriodStart('30d', nowValue);
+      const buckets = new Map();
+      for (let offset = 0; offset < 30; offset += 1) {
+        const date = addLocalDays(start, offset);
+        const monday = addLocalDays(date, -((date.getDay() + 6) % 7));
+        const key = localDayKey(monday);
+        if (!buckets.has(key)) buckets.set(key, {
+          key,
+          startDate: date,
+          endDate: date,
+          completedCount: 0,
+          pointsEarned: 0
+        });
+        buckets.get(key).endDate = date;
+      }
+      const lookup = new Map([...buckets.values()].map((bucket) => [bucket.key, bucket]));
+      for (const task of source) {
+        const date = new Date(task.completedAt);
+        if (date < start || task.completedAt > nowValue) continue;
+        const monday = addLocalDays(localDayStart(date), -((date.getDay() + 6) % 7));
+        const bucket = lookup.get(localDayKey(monday));
+        if (!bucket) continue;
+        bucket.completedCount += 1;
+        bucket.pointsEarned += task.rewardPoints;
+      }
+      return [...buckets.values()];
+    }
+    if (periodId === 'all') {
+      return aggregateTaskCompletionsByMonth(source).map((bucket) => ({
+        ...bucket,
+        startDate: bucket.date,
+        endDate: bucket.date
+      }));
+    }
+    return [];
+  }
+
+  function filterTasksByPeriod(tasks, periodId, now = Date.now()) {
+    if (!Array.isArray(tasks)) return [];
+    const nowValue = timestampValue(now);
+    if (nowValue === null) return [];
+    const dated = tasks.filter((task) => Number.isFinite(task?.completedAt) && task.completedAt <= nowValue);
+    if (periodId === 'all') return dated;
+    const start = getPeriodStart(periodId, nowValue);
+    if (!start) return [];
+    return dated.filter((task) => task.completedAt >= start.getTime());
+  }
+
+  function buildTaskInsights(taskRecords, periodId = '7d', now = Date.now()) {
+    const selectedPeriod = (Object.prototype.hasOwnProperty.call(PERIOD_DAYS, periodId) || periodId === 'all')
+      ? periodId
+      : '7d';
+    const nowValue = timestampValue(now);
+    const completed = normalizeTaskCompletions(taskRecords)
+      .filter((task) => task.completedAt <= nowValue);
+    const inPeriod = filterTasksByPeriod(completed, selectedPeriod, nowValue);
+    const taskPointsEarned = inPeriod.reduce((total, task) => total + task.rewardPoints, 0);
+    return {
+      periodId: selectedPeriod,
+      validCompletedCount: completed.length,
+      tasksCompleted: inPeriod.length,
+      taskPointsEarned,
+      completionHistory: buildTaskCompletionSeries(inPeriod, selectedPeriod, nowValue)
+    };
+  }
+
   function aggregateByActivity(sessions) {
     const grouped = new Map();
     for (const session of sessions || []) {
@@ -303,7 +450,7 @@
     return filterByRange(sessions || [], monday.getTime(), nowValue);
   }
 
-  function buildInsights(history, treeProgress, treeLibrary, periodId = '7d', now = Date.now()) {
+  function buildInsights(history, treeProgress, treeLibrary, periodId = '7d', now = Date.now(), taskRecords = []) {
     const selectedPeriod = (Object.prototype.hasOwnProperty.call(PERIOD_DAYS, periodId) || periodId === 'all')
       ? periodId
       : '7d';
@@ -354,6 +501,16 @@
         : null;
     }
 
+    const taskInsights = buildTaskInsights(taskRecords, selectedPeriod, now);
+    const knownFocusPointSessions = sessions.filter((session) => session.points !== null);
+    const growthSources = {
+      focusPoints: knownFocusPointSessions.reduce((total, session) => total + session.points, 0),
+      focusPointRecords: knownFocusPointSessions.length,
+      focusPointSessionsMissing: sessions.length - knownFocusPointSessions.length,
+      taskPoints: taskInsights.taskPointsEarned,
+      totalTreeGrowth: trees.reduce((total, tree) => total + (tree.points === null ? 0 : tree.points), 0)
+    };
+
     const weekSessions = currentWeekSessions(allSessions, now);
     const weeklyActivity = aggregateByActivity(weekSessions);
     const weeklyWeekdays = aggregateByWeekday(weekSessions);
@@ -385,6 +542,8 @@
         sessionsWithStartTimes
       },
       comparison: compareSevenDayPeriods(allSessions, now),
+      taskInsights,
+      growthSources,
       weekly: {
         sessions: weekSessions.length,
         totalFocusMs: weekSessions.reduce((total, session) => total + session.durationMs, 0),
@@ -411,6 +570,10 @@
     buildFocusSeries,
     compareSevenDayPeriods,
     currentWeekSessions,
+    normalizeTaskCompletions,
+    filterTasksByPeriod,
+    buildTaskCompletionSeries,
+    buildTaskInsights,
     buildInsights
   };
 });

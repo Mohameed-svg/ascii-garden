@@ -327,7 +327,7 @@ const TREE_LIBRARY = [
 
 (() => {
   const STORAGE_KEY = 'ascii-garden.profile.v1';
-  const DATA_VERSION = 2;
+  const DATA_VERSION = 3;
   const POINT_INTERVAL_MS = 60_000;
   const MILESTONE_INTERVAL_MS = 30 * 60_000;
   const STAGES = [
@@ -424,14 +424,43 @@ const TREE_LIBRARY = [
       weeklyDateRange: byId('weekly-date-range'),
       weeklyTime: byId('weekly-time'),
       weeklySessions: byId('weekly-sessions'),
-      weeklyHighlights: byId('weekly-highlights')
+      weeklyHighlights: byId('weekly-highlights'),
+      taskChartMeta: byId('task-chart-meta'),
+      taskChartDescription: byId('task-chart-description'),
+      taskCompleted: byId('task-insights-completed'),
+      taskPoints: byId('task-insights-points'),
+      focusPoints: byId('task-insights-focus-points'),
+      totalTreeGrowth: byId('task-insights-total-growth'),
+      taskGrowthNote: byId('task-growth-note'),
+      taskChart: byId('task-completion-chart'),
+      taskChartEmpty: byId('task-completion-empty')
+    },
+    tasks: {
+      form: byId('task-form'),
+      formHeading: byId('task-form-heading'),
+      title: byId('task-title'),
+      description: byId('task-description'),
+      size: byId('task-size'),
+      tree: byId('task-tree'),
+      rewardPreview: byId('task-reward-preview'),
+      treeHint: byId('task-tree-hint'),
+      formStatus: byId('task-form-status'),
+      submit: byId('task-submit'),
+      cancelEdit: byId('task-cancel-edit'),
+      countSummary: byId('task-count-summary'),
+      filters: Array.from(document.querySelectorAll('[data-task-filter]')),
+      empty: byId('task-list-empty'),
+      list: byId('task-list'),
+      rewardToast: byId('task-reward-toast')
     }
   };
   const treeCards = Array.from(document.querySelectorAll('.tree-card'));
   if (Object.entries(nodes).some(([key, node]) => key !== 'insights' && !node)
     || Object.values(nodes.insights).some((node) => !node)
+    || Object.values(nodes.tasks).some((node) => !node)
     || treeCards.length !== TREE_LIBRARY.length
-    || !window.ASCII_GARDEN_INSIGHTS) return;
+    || !window.ASCII_GARDEN_INSIGHTS
+    || !window.ASCII_GARDEN_TASKS) return;
   const treeIds = new Set(TREE_LIBRARY.map((tree) => tree.id));
   const treeById = (id) => TREE_LIBRARY.find((tree) => tree.id === id) || TREE_LIBRARY[0];
 
@@ -457,6 +486,7 @@ const TREE_LIBRARY = [
     totalFocusedMs: 0,
     completedSessions: 0,
     history: [],
+    tasks: [],
     milestoneMessages: [],
     selectedTreeId: TREE_LIBRARY[0].id,
     trees: Object.fromEntries(TREE_LIBRARY.map((tree) => [tree.id, makeTreeProgress()])),
@@ -480,7 +510,8 @@ const TREE_LIBRARY = [
         : [];
       state.selectedTreeId = treeIds.has(saved.selectedTreeId) ? saved.selectedTreeId : TREE_LIBRARY[0].id;
 
-      if (Number(saved.dataVersion) >= DATA_VERSION && saved.trees && typeof saved.trees === 'object') {
+      const savedVersion = Math.max(0, Number(saved.dataVersion) || 0);
+      if (savedVersion >= 2 && saved.trees && typeof saved.trees === 'object') {
         for (const tree of TREE_LIBRARY) {
           const stored = saved.trees[tree.id];
           if (stored && typeof stored === 'object') {
@@ -501,6 +532,14 @@ const TREE_LIBRARY = [
         ...entry,
         treeId: treeIds.has(entry.treeId) ? entry.treeId : TREE_LIBRARY[0].id
       }));
+      const taskProfile = window.ASCII_GARDEN_TASKS.upgradeProfileTaskData(
+        saved,
+        DATA_VERSION,
+        treeIds,
+        TREE_LIBRARY[0].id
+      );
+      state.tasks = taskProfile.tasks;
+      if (savedVersion < DATA_VERSION) migrationPending = true;
       if (saved.currentSession && typeof saved.currentSession === 'object') {
         const session = saved.currentSession;
         const validStatus = session.status === 'running' || session.status === 'paused';
@@ -528,6 +567,10 @@ const TREE_LIBRARY = [
 
   let state = readState();
   let milestoneIsVisible = false;
+  let taskFilter = 'all';
+  let editingTaskId = null;
+  let recentlyCompletedTaskId = null;
+  let taskRewardTimeout = null;
 
   const saveState = () => {
     try {
@@ -657,6 +700,243 @@ const TREE_LIBRARY = [
     }
   };
 
+  const generateTaskId = () => {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  };
+
+  const formatTaskDate = (timestamp) => Number.isFinite(timestamp)
+    ? new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(timestamp))
+    : 'Date unavailable';
+
+  const renderTaskTreeOptions = () => {
+    nodes.tasks.tree.replaceChildren();
+    for (const tree of TREE_LIBRARY) {
+      const option = document.createElement('option');
+      option.value = tree.id;
+      option.textContent = tree.name;
+      nodes.tasks.tree.append(option);
+    }
+    nodes.tasks.tree.value = state.selectedTreeId;
+  };
+
+  const renderTaskRewardPreview = () => {
+    const reward = window.ASCII_GARDEN_TASKS.TASK_REWARDS[nodes.tasks.size.value] || 5;
+    const amount = nodes.tasks.rewardPreview.querySelector('strong');
+    if (amount) amount.textContent = `+${reward} growth ${reward === 1 ? 'point' : 'points'}`;
+  };
+
+  const setTaskFilter = (filter) => {
+    taskFilter = ['all', 'pending', 'completed'].includes(filter) ? filter : 'all';
+    for (const button of nodes.tasks.filters) {
+      button.setAttribute('aria-pressed', String(button.dataset.taskFilter === taskFilter));
+    }
+    renderTasks();
+  };
+
+  const makeTaskInfo = (label, value) => {
+    const detail = document.createElement('span');
+    detail.className = 'task-card-info';
+    const key = document.createElement('span');
+    key.className = 'task-card-info-label';
+    key.textContent = label;
+    const text = document.createElement('span');
+    text.className = 'task-card-info-value';
+    text.textContent = value;
+    detail.append(key, text);
+    return detail;
+  };
+
+  const renderTasks = () => {
+    const activeTasks = state.tasks.filter((task) => task.archivedAt === null);
+    const pendingCount = activeTasks.filter((task) => task.completedAt === null && !task.rewardGranted).length;
+    const completedCount = activeTasks.filter((task) => task.completedAt !== null).length;
+    nodes.tasks.countSummary.textContent = `${pendingCount} pending · ${completedCount} completed`;
+    nodes.tasks.list.replaceChildren();
+    const visible = window.ASCII_GARDEN_TASKS.getVisibleTasks(state.tasks, taskFilter);
+    nodes.tasks.empty.hidden = visible.length > 0;
+    if (!visible.length) {
+      nodes.tasks.empty.textContent = taskFilter === 'pending' && completedCount
+        ? 'No pending tasks right now. Add one whenever it fits.'
+        : taskFilter === 'completed'
+          ? 'Completed tasks will appear here as a record of your growth.'
+          : 'Your next accomplishment starts here.';
+      return;
+    }
+
+    for (const task of visible) {
+      const completed = task.completedAt !== null;
+      const card = document.createElement('article');
+      card.className = `task-card${completed ? ' is-completed' : ''}${task.id === recentlyCompletedTaskId ? ' is-just-completed' : ''}`;
+      card.dataset.taskId = task.id;
+      card.dataset.state = completed ? 'completed' : 'pending';
+
+      const top = document.createElement('div');
+      top.className = 'task-card-top';
+      const titleGroup = document.createElement('div');
+      titleGroup.className = 'task-card-title-group';
+      const title = document.createElement('h4');
+      title.textContent = task.title;
+      const status = document.createElement('span');
+      status.className = 'task-card-status';
+      status.textContent = completed ? 'COMPLETED' : 'PENDING';
+      titleGroup.append(title, status);
+      const size = document.createElement('span');
+      size.className = 'task-size-pill';
+      size.textContent = window.ASCII_GARDEN_TASKS.TASK_SIZE_LABELS[task.size] || 'Standard Task';
+      top.append(titleGroup, size);
+      card.append(top);
+
+      if (task.description) {
+        const description = document.createElement('p');
+        description.className = 'task-card-description';
+        description.textContent = task.description;
+        card.append(description);
+      }
+
+      const reward = document.createElement('p');
+      reward.className = `task-card-reward${completed ? ' is-earned' : ''}`;
+      reward.textContent = completed
+        ? task.rewardGranted
+          ? `+${task.rewardPoints} GROWTH ${task.rewardPoints === 1 ? 'POINT' : 'POINTS'} RECEIVED`
+          : 'TASK COMPLETED · REWARD RECORD UNAVAILABLE'
+        : `+${task.rewardPoints} GROWTH ${task.rewardPoints === 1 ? 'POINT' : 'POINTS'} ON COMPLETION`;
+      card.append(reward);
+
+      const details = document.createElement('div');
+      details.className = 'task-card-details';
+      details.append(
+        makeTaskInfo('TREE', treeById(task.treeId).name),
+        makeTaskInfo('CREATED', formatTaskDate(task.createdAt))
+      );
+      if (completed) details.append(makeTaskInfo('COMPLETED', formatTaskDate(task.completedAt)));
+      card.append(details);
+
+      const actions = document.createElement('div');
+      actions.className = 'task-card-actions';
+      if (completed) {
+        const archive = document.createElement('button');
+        archive.className = 'button button-quiet task-action-button';
+        archive.type = 'button';
+        archive.dataset.taskAction = 'archive';
+        archive.setAttribute('aria-label', `Archive completed task: ${task.title}`);
+        archive.textContent = 'Archive';
+        actions.append(archive);
+      } else {
+        const complete = document.createElement('button');
+        complete.className = 'button button-primary task-action-button';
+        complete.type = 'button';
+        complete.dataset.taskAction = 'complete';
+        complete.setAttribute('aria-label', `Complete task: ${task.title}`);
+        complete.textContent = 'Complete task';
+        const edit = document.createElement('button');
+        edit.className = 'button button-quiet task-action-button';
+        edit.type = 'button';
+        edit.dataset.taskAction = 'edit';
+        edit.setAttribute('aria-label', `Edit task: ${task.title}`);
+        edit.textContent = 'Edit';
+        const remove = document.createElement('button');
+        remove.className = 'button button-quiet task-action-button task-delete-button';
+        remove.type = 'button';
+        remove.dataset.taskAction = 'delete';
+        remove.setAttribute('aria-label', `Delete task: ${task.title}`);
+        remove.textContent = 'Delete';
+        actions.append(complete, edit, remove);
+      }
+      card.append(actions);
+      nodes.tasks.list.append(card);
+    }
+  };
+
+  const resetTaskForm = (message = '') => {
+    editingTaskId = null;
+    nodes.tasks.form.reset();
+    nodes.tasks.title.value = '';
+    nodes.tasks.description.value = '';
+    nodes.tasks.size.value = 'standard';
+    nodes.tasks.tree.disabled = false;
+    nodes.tasks.tree.value = state.selectedTreeId;
+    nodes.tasks.formHeading.textContent = 'New task';
+    nodes.tasks.submit.innerHTML = 'Add task <span aria-hidden="true">→</span>';
+    nodes.tasks.cancelEdit.hidden = true;
+    nodes.tasks.formStatus.textContent = message;
+    nodes.tasks.treeHint.textContent = 'The selected tree will receive the reward, even if you switch trees later.';
+    renderTaskRewardPreview();
+  };
+
+  const beginTaskEdit = (task) => {
+    if (!task || task.completedAt !== null) return;
+    editingTaskId = task.id;
+    nodes.tasks.title.value = task.title;
+    nodes.tasks.description.value = task.description;
+    nodes.tasks.size.value = task.size;
+    nodes.tasks.tree.value = task.treeId;
+    nodes.tasks.tree.disabled = true;
+    nodes.tasks.formHeading.textContent = 'Edit pending task';
+    nodes.tasks.submit.textContent = 'Save changes';
+    nodes.tasks.cancelEdit.hidden = false;
+    nodes.tasks.treeHint.textContent = `${treeById(task.treeId).name} stays attached to this task.`;
+    nodes.tasks.formStatus.textContent = '';
+    renderTaskRewardPreview();
+    nodes.tasks.title.focus();
+    nodes.tasks.form.scrollIntoView({ block: 'center' });
+  };
+
+  const showTaskReward = (task, points) => {
+    if (taskRewardTimeout !== null) window.clearTimeout(taskRewardTimeout);
+    const tree = treeById(task.treeId);
+    nodes.tasks.rewardToast.textContent = `+${points} GROWTH ${points === 1 ? 'POINT' : 'POINTS'} · ${tree.name}`;
+    nodes.tasks.rewardToast.hidden = false;
+    taskRewardTimeout = window.setTimeout(() => {
+      nodes.tasks.rewardToast.hidden = true;
+      taskRewardTimeout = null;
+    }, 3600);
+  };
+
+  const completeTask = (taskId) => {
+    const task = state.tasks.find((entry) => entry.id === taskId);
+    const completion = window.ASCII_GARDEN_TASKS.completeTaskRecord(task, Date.now());
+    if (!completion.awarded || !task || !state.trees[task.treeId]) return;
+    const now = Date.now();
+    state.tasks = state.tasks.map((entry) => entry.id === taskId ? completion.task : entry);
+    if (editingTaskId === taskId) resetTaskForm();
+    state.trees[task.treeId] = window.ASCII_GARDEN_TASKS.applyTreeReward(
+      state.trees[task.treeId],
+      completion.awardedPoints,
+      STAGES
+    );
+    recentlyCompletedTaskId = taskId;
+    saveState();
+    renderTasks();
+    paint(now);
+    renderInsights(now);
+    showTaskReward(completion.task, completion.awardedPoints);
+    window.setTimeout(() => {
+      if (recentlyCompletedTaskId === taskId) recentlyCompletedTaskId = null;
+    }, 700);
+  };
+
+  const handleTaskAction = (event) => {
+    const button = event.target.closest('[data-task-action]');
+    const card = event.target.closest('[data-task-id]');
+    if (!button || !card) return;
+    const task = state.tasks.find((entry) => entry.id === card.dataset.taskId);
+    if (!task) return;
+    if (button.dataset.taskAction === 'complete') completeTask(task.id);
+    else if (button.dataset.taskAction === 'edit') beginTaskEdit(task);
+    else if (button.dataset.taskAction === 'delete' && window.ASCII_GARDEN_TASKS.deletePendingTask(task)) {
+      state.tasks = state.tasks.filter((entry) => entry.id !== task.id);
+      saveState();
+      renderTasks();
+    } else if (button.dataset.taskAction === 'archive') {
+      const archived = window.ASCII_GARDEN_TASKS.archiveCompletedTask(task, Date.now());
+      if (!archived) return;
+      state.tasks = state.tasks.map((entry) => entry.id === task.id ? archived : entry);
+      saveState();
+      renderTasks();
+    }
+  };
+
   const insightDuration = (milliseconds) => {
     if (!Number.isFinite(milliseconds) || milliseconds < 0) return '—';
     const totalMinutes = Math.floor(milliseconds / 60_000);
@@ -676,21 +956,22 @@ const TREE_LIBRARY = [
 
   const insightDate = (date, options) => new Intl.DateTimeFormat('en', options).format(date);
 
+  const insightSeriesLabel = (row, periodId) => {
+    if (periodId === '7d') return insightDate(row.startDate, { weekday: 'short' });
+    if (periodId === '30d') {
+      const sameDate = row.startDate.getMonth() === row.endDate.getMonth()
+        && row.startDate.getDate() === row.endDate.getDate();
+      return sameDate
+        ? insightDate(row.startDate, { month: 'short', day: 'numeric' })
+        : `${insightDate(row.startDate, { month: 'short', day: 'numeric' })}–${insightDate(row.endDate, { day: 'numeric' })}`;
+    }
+    return insightDate(row.startDate, { month: 'short', year: '2-digit' });
+  };
+
   const renderInsightChart = (insights) => {
     const rows = insights.focusSeries;
     const maxMs = Math.max(...rows.map((row) => row.totalMs), 0);
     const periodId = insights.periodId;
-    const labelFor = (row) => {
-      if (periodId === '7d') return insightDate(row.startDate, { weekday: 'short' });
-      if (periodId === '30d') {
-        const sameDate = row.startDate.getMonth() === row.endDate.getMonth()
-          && row.startDate.getDate() === row.endDate.getDate();
-        return sameDate
-          ? insightDate(row.startDate, { month: 'short', day: 'numeric' })
-          : `${insightDate(row.startDate, { month: 'short', day: 'numeric' })}–${insightDate(row.endDate, { day: 'numeric' })}`;
-      }
-      return insightDate(row.startDate, { month: 'short', year: '2-digit' });
-    };
     nodes.insights.chart.replaceChildren();
     nodes.insights.chart.setAttribute('aria-label', periodId === 'all'
       ? 'Monthly focus time, all time'
@@ -699,7 +980,7 @@ const TREE_LIBRARY = [
       const item = document.createElement('li');
       item.className = 'focus-chart-item';
       if (row.totalMs > 0 && row.totalMs === maxMs) item.classList.add('is-peak');
-      const label = labelFor(row);
+      const label = insightSeriesLabel(row, periodId);
       const value = insightDuration(row.totalMs);
       item.setAttribute('aria-label', `${label}: ${value}, ${row.sessionCount} ${row.sessionCount === 1 ? 'session' : 'sessions'}`);
       const top = document.createElement('span');
@@ -717,6 +998,43 @@ const TREE_LIBRARY = [
       caption.textContent = label;
       item.append(top, track, caption);
       nodes.insights.chart.append(item);
+    }
+  };
+
+  const renderTaskCompletionChart = (taskInsights) => {
+    const rows = taskInsights.completionHistory;
+    const maxCompleted = Math.max(...rows.map((row) => row.completedCount), 0);
+    const periodId = taskInsights.periodId;
+    nodes.insights.taskChart.replaceChildren();
+    nodes.insights.taskChart.className = `focus-chart task-completion-chart is-${periodId}`;
+    nodes.insights.taskChart.setAttribute('aria-label', periodId === 'all'
+      ? 'Monthly task completions and reward points, all time'
+      : periodId === '30d' ? 'Weekly task completions and reward points in the last 30 days' : 'Daily task completions and reward points in the last 7 days');
+    nodes.insights.taskChartEmpty.hidden = taskInsights.tasksCompleted > 0;
+    for (const row of rows) {
+      const item = document.createElement('li');
+      item.className = 'focus-chart-item task-chart-item';
+      if (row.completedCount > 0 && row.completedCount === maxCompleted) item.classList.add('is-peak');
+      const label = insightSeriesLabel(row, periodId);
+      item.setAttribute('aria-label', `${label}: ${row.completedCount} ${row.completedCount === 1 ? 'task' : 'tasks'}, ${row.pointsEarned} ${row.pointsEarned === 1 ? 'point' : 'points'} earned`);
+      const count = document.createElement('span');
+      count.className = 'focus-chart-value';
+      count.textContent = String(row.completedCount);
+      const track = document.createElement('span');
+      track.className = 'focus-chart-track';
+      track.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('span');
+      fill.className = 'focus-chart-fill task-chart-fill';
+      fill.style.height = `${maxCompleted > 0 ? Math.max(5, (row.completedCount / maxCompleted) * 100) : 0}%`;
+      track.append(fill);
+      const points = document.createElement('span');
+      points.className = 'task-chart-points';
+      points.textContent = `+${row.pointsEarned} pts`;
+      const caption = document.createElement('span');
+      caption.className = 'focus-chart-label';
+      caption.textContent = label;
+      item.append(count, track, points, caption);
+      nodes.insights.taskChart.append(item);
     }
   };
 
@@ -816,16 +1134,16 @@ const TREE_LIBRARY = [
 
   const renderInsights = (now = Date.now()) => {
     const api = window.ASCII_GARDEN_INSIGHTS;
-    const result = api.buildInsights(state.history, state.trees, TREE_LIBRARY, nodes.insights.period.value, now);
-    const hasValidHistory = result.validHistoryCount > 0;
-    nodes.insights.empty.hidden = hasValidHistory;
-    nodes.insights.content.hidden = !hasValidHistory;
-    if (!hasValidHistory) {
+    const result = api.buildInsights(state.history, state.trees, TREE_LIBRARY, nodes.insights.period.value, now, state.tasks);
+    const hasInsightsData = result.validHistoryCount > 0 || result.taskInsights.validCompletedCount > 0;
+    nodes.insights.empty.hidden = hasInsightsData;
+    nodes.insights.content.hidden = !hasInsightsData;
+    if (!hasInsightsData) {
       const hasStoredEntries = Array.isArray(state.history) && state.history.length > 0;
       nodes.insights.emptyTitle.textContent = hasStoredEntries ? 'Your saved history has limited details.' : 'Your garden is just beginning.';
       nodes.insights.emptyCopy.textContent = hasStoredEntries
         ? 'There is not enough complete session data to calculate insights yet.'
-        : 'Complete your first focus session to discover your insights.';
+        : 'Complete a focus session or finish a task to discover your insights.';
       return;
     }
 
@@ -870,6 +1188,18 @@ const TREE_LIBRARY = [
     }
 
     renderTreeInsights(result.trees);
+    nodes.insights.taskCompleted.textContent = String(result.taskInsights.tasksCompleted);
+    nodes.insights.taskPoints.textContent = String(result.taskInsights.taskPointsEarned);
+    nodes.insights.focusPoints.textContent = String(result.growthSources.focusPoints);
+    nodes.insights.totalTreeGrowth.textContent = String(result.growthSources.totalTreeGrowth);
+    nodes.insights.taskChartMeta.textContent = result.periodId === 'all' ? 'MONTHLY REWARDS' : result.periodId === '30d' ? 'WEEKLY REWARDS' : 'DAILY REWARDS';
+    nodes.insights.taskChartDescription.textContent = result.periodId === 'all'
+      ? 'Completed tasks and points awarded by calendar month.'
+      : result.periodId === '30d' ? 'Completed tasks and points awarded by calendar week.' : 'Completed tasks and points awarded on each of the last seven local days.';
+    nodes.insights.taskGrowthNote.textContent = result.growthSources.focusPointSessionsMissing
+      ? 'Focus and task points follow the selected range. Total tree growth is cumulative; some older focus point records are incomplete.'
+      : 'Focus and task points follow the selected range. Total tree growth is cumulative across your garden.';
+    renderTaskCompletionChart(result.taskInsights);
     const comparison = result.comparison;
     const hasComparison = comparison.currentSessions > 0 || comparison.previousSessions > 0;
     nodes.insights.comparisonTime.textContent = hasComparison
@@ -1014,6 +1344,7 @@ const TREE_LIBRARY = [
   const selectTree = (treeId) => {
     if (!treeIds.has(treeId)) return;
     state.selectedTreeId = treeId;
+    if (!editingTaskId) nodes.tasks.tree.value = treeId;
     saveState();
     paint();
   };
@@ -1100,6 +1431,48 @@ const TREE_LIBRARY = [
   nodes.pause.addEventListener('click', pauseSession);
   nodes.resume.addEventListener('click', resumeSession);
   nodes.finish.addEventListener('click', finishSession);
+  nodes.tasks.form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = {
+      title: nodes.tasks.title.value,
+      description: nodes.tasks.description.value,
+      size: nodes.tasks.size.value
+    };
+    if (editingTaskId) {
+      const current = state.tasks.find((task) => task.id === editingTaskId);
+      const updated = window.ASCII_GARDEN_TASKS.updatePendingTask(current, input);
+      if (!updated) {
+        nodes.tasks.formStatus.textContent = 'This task can no longer be edited.';
+        resetTaskForm(nodes.tasks.formStatus.textContent);
+        return;
+      }
+      state.tasks = state.tasks.map((task) => task.id === editingTaskId ? updated : task);
+      saveState();
+      resetTaskForm('Task updated. No reward was added.');
+      renderTasks();
+      return;
+    }
+
+    const task = window.ASCII_GARDEN_TASKS.createTaskRecord(input, {
+      treeId: nodes.tasks.tree.value,
+      now: Date.now(),
+      id: generateTaskId()
+    });
+    if (!task || !treeIds.has(task.treeId)) {
+      nodes.tasks.formStatus.textContent = 'Choose a title and a valid garden tree to create this task.';
+      return;
+    }
+    state.tasks.unshift(task);
+    saveState();
+    resetTaskForm('Task added. Complete it to receive its growth points.');
+    setTaskFilter('pending');
+  });
+  nodes.tasks.size.addEventListener('change', renderTaskRewardPreview);
+  nodes.tasks.cancelEdit.addEventListener('click', () => resetTaskForm());
+  nodes.tasks.list.addEventListener('click', handleTaskAction);
+  for (const filterButton of nodes.tasks.filters) {
+    filterButton.addEventListener('click', () => setTaskFilter(filterButton.dataset.taskFilter));
+  }
   nodes.welcomeStart.addEventListener('click', () => showTutorialStep(0));
   nodes.tutorialBack.addEventListener('click', () => {
     if (tutorialIndex === 0) showWelcome();
@@ -1114,6 +1487,9 @@ const TREE_LIBRARY = [
   nodes.summaryClose.addEventListener('click', () => nodes.summaryDialog.close());
   nodes.insights.period.addEventListener('change', () => renderInsights());
 
+  renderTaskTreeOptions();
+  renderTaskRewardPreview();
+  renderTasks();
   renderHistory();
   if (state.currentSession) {
     nodes.activity.value = state.currentSession.activity;

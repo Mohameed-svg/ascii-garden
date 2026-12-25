@@ -173,3 +173,66 @@ test('local date windows use calendar arithmetic across daylight-saving changes'
   assert.equal(start.getMonth(), 9);
   assert.equal(insights.buildFocusSeries([], '7d', now).length, 7);
 });
+
+test('task insight totals and history use completion dates and granted rewards only', () => {
+  const now = localDate(2026, 4, 15, 20);
+  const tasks = [
+    { id: 'quick', completedAt: localDate(2026, 4, 15, 9), rewardPoints: 2, rewardGranted: true },
+    { id: 'standard', completedAt: localDate(2026, 4, 15, 15), rewardPoints: 5, rewardGranted: true, archivedAt: localDate(2026, 4, 15, 16) },
+    { id: 'pending', completedAt: null, rewardPoints: 10, rewardGranted: false },
+    { id: 'ungranted', completedAt: localDate(2026, 4, 14, 12), rewardPoints: 10, rewardGranted: false }
+  ];
+  const result = insights.buildTaskInsights(tasks, '7d', now);
+  assert.equal(result.tasksCompleted, 3);
+  assert.equal(result.taskPointsEarned, 7);
+  assert.equal(result.completionHistory.length, 7);
+  const today = result.completionHistory.find((day) => day.completedCount === 2);
+  assert.equal(today.pointsEarned, 7);
+});
+
+test('task completion history groups recent weeks and all-time months', () => {
+  const tasks = insights.normalizeTaskCompletions([
+    { id: 'march', completedAt: localDate(2026, 3, 10, 11), rewardPoints: 2, rewardGranted: true },
+    { id: 'april', completedAt: localDate(2026, 4, 15, 11), rewardPoints: 10, rewardGranted: true }
+  ]);
+  const all = insights.buildTaskCompletionSeries(tasks, 'all', localDate(2026, 4, 15, 20));
+  const recent = insights.buildTaskCompletionSeries(tasks, '30d', localDate(2026, 4, 15, 20));
+  assert.deepEqual(all.map((month) => month.key), ['2026-03', '2026-04']);
+  assert.ok(recent.length >= 4 && recent.length <= 5);
+  assert.equal(recent.reduce((sum, bucket) => sum + bucket.completedCount, 0), 1);
+});
+
+test('task points stay separate from focus time, focus points, and cumulative tree growth', () => {
+  const now = localDate(2026, 4, 15, 20);
+  const result = insights.buildInsights(
+    [session('focus-one', localDate(2026, 4, 15, 9), 25 * 60_000, 'Study', 'ancient-oak', 25)],
+    { 'ancient-oak': { points: 32, focusedMs: 25 * 60_000, stageId: 'seedling' } },
+    [{ id: 'ancient-oak', name: 'Ancient Oak' }],
+    '7d',
+    now,
+    [
+      { id: 'task-one', completedAt: localDate(2026, 4, 15, 10), rewardPoints: 2, rewardGranted: true },
+      { id: 'task-two', completedAt: localDate(2026, 4, 15, 11), rewardPoints: 5, rewardGranted: true }
+    ]
+  );
+  assert.equal(result.totalFocusMs, 25 * 60_000);
+  assert.equal(result.completedSessions, 1);
+  assert.equal(result.taskInsights.tasksCompleted, 2);
+  assert.equal(result.taskInsights.taskPointsEarned, 7);
+  assert.equal(result.growthSources.focusPoints, 25);
+  assert.equal(result.growthSources.taskPoints, 7);
+  assert.equal(result.growthSources.totalTreeGrowth, 32);
+  assert.equal(result.growthSources.totalTreeGrowth, 32, 'tree aggregate is shown once, not added to history again');
+});
+
+test('task-only history is available to Insights without inventing focus sessions', () => {
+  const result = insights.buildInsights([], {}, [], 'all', localDate(2026, 4, 15, 20), [
+    { id: 'task-one', completedAt: localDate(2026, 4, 15, 10), rewardPoints: 5, rewardGranted: true }
+  ]);
+  assert.equal(result.validHistoryCount, 0);
+  assert.equal(result.completedSessions, 0);
+  assert.equal(result.totalFocusMs, 0);
+  assert.equal(result.taskInsights.validCompletedCount, 1);
+  assert.equal(result.taskInsights.tasksCompleted, 1);
+  assert.equal(result.taskInsights.taskPointsEarned, 5);
+});

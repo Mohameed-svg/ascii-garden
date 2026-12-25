@@ -17,6 +17,7 @@
     <title>ASCII Garden — Focus, Grow and Cultivate Your Digital Garden</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="style.css" />
+    <script src="tasks.js" defer></script>
     <script src="insights.js" defer></script>
     <script src="main.js" defer></script>
   </head>
@@ -31,6 +32,7 @@
         <nav class="primary-nav" aria-label="Navegação principal">
           <a href="#garden">Garden</a>
           <a href="#focus">Focus</a>
+          <a href="#tasks">Tasks</a>
           <a href="#library">Library</a>
           <a href="#insights">Insights</a>
         </nav>
@@ -155,6 +157,65 @@
           </div>
         </section>
 
+        <section class="tasks-panel" id="tasks" aria-labelledby="tasks-title">
+          <div class="section-heading tasks-section-heading">
+            <div>
+              <p class="eyebrow">SMALL STEPS, REAL GROWTH</p>
+              <h2 id="tasks-title">TASKS</h2>
+              <p class="tasks-subtitle">Finish a task, give its tree a little more room to grow.</p>
+            </div>
+            <span class="panel-index" id="task-count-summary">0 pending · 0 completed</span>
+          </div>
+
+          <div class="tasks-layout">
+            <form class="task-form" id="task-form">
+              <div class="task-form-heading">
+                <div><p class="caption-label">YOUR NEXT STEP</p><h3 id="task-form-heading">New task</h3></div>
+                <span class="task-form-index">TASK / 001</span>
+              </div>
+              <label class="field-label" for="task-title">Task title</label>
+              <input id="task-title" name="title" type="text" maxlength="80" placeholder="What would you like to finish?" required />
+              <label class="field-label" for="task-description">Description <span>(optional)</span></label>
+              <textarea id="task-description" name="description" rows="3" maxlength="320" placeholder="Add a little context"></textarea>
+              <div class="task-form-row">
+                <div>
+                  <label class="field-label" for="task-size">Task size</label>
+                  <select id="task-size" name="size">
+                    <option value="quick">Quick Task</option>
+                    <option value="standard" selected>Standard Task</option>
+                    <option value="complex">Complex Task</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="task-tree">Reward tree</label>
+                  <select id="task-tree" name="treeId"></select>
+                </div>
+              </div>
+              <p class="task-reward-preview" id="task-reward-preview">Complete this task to earn <strong>+5 growth points</strong>.</p>
+              <p class="task-tree-hint" id="task-tree-hint">The selected tree will receive the reward, even if you switch trees later.</p>
+              <p class="task-form-status" id="task-form-status" role="status" aria-live="polite"></p>
+              <div class="task-form-actions">
+                <button class="button button-primary" id="task-submit" type="submit">Add task <span aria-hidden="true">→</span></button>
+                <button class="button button-quiet" id="task-cancel-edit" type="button" hidden>Cancel edit</button>
+              </div>
+            </form>
+
+            <div class="task-list-panel">
+              <div class="task-list-heading">
+                <div><p class="caption-label">YOUR QUEUE</p><h3>Task list</h3></div>
+                <div class="task-filters" role="group" aria-label="Filter tasks">
+                  <button type="button" data-task-filter="all" aria-pressed="true">All</button>
+                  <button type="button" data-task-filter="pending" aria-pressed="false">Pending</button>
+                  <button type="button" data-task-filter="completed" aria-pressed="false">Completed</button>
+                </div>
+              </div>
+              <p class="task-list-empty" id="task-list-empty" role="status" hidden></p>
+              <div class="task-list" id="task-list" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="task-reward-toast" id="task-reward-toast" role="status" aria-live="polite" hidden></div>
+        </section>
+
         <section class="history-panel" aria-labelledby="history-title">
           <div class="section-heading history-heading">
             <div>
@@ -225,6 +286,20 @@
               </div>
               <div class="activity-average-wrap"><p class="caption-label">AVERAGE SESSION BY ACTIVITY</p><ul class="activity-averages" id="activity-averages"></ul></div>
               <p class="insight-footnote">These are patterns in recorded sessions, not a measure of work quality or concentration.</p>
+            </section>
+
+            <section class="insight-card task-insights-card" aria-labelledby="task-insights-title">
+              <div class="insight-card-heading"><div><p class="eyebrow">ANOTHER WAY TO GROW</p><h3 id="task-insights-title">TASK COMPLETION HISTORY</h3></div><span class="insight-card-meta" id="task-chart-meta">DAILY TASKS</span></div>
+              <p class="insight-description" id="task-chart-description">Completed tasks and their rewards, grouped by completion date.</p>
+              <div class="task-insights-metrics">
+                <article class="task-insight-metric"><span>Tasks Completed</span><strong id="task-insights-completed">0</strong></article>
+                <article class="task-insight-metric"><span>Task Points Earned</span><strong id="task-insights-points">0</strong></article>
+                <article class="task-insight-metric"><span>Focus Points</span><strong id="task-insights-focus-points">0</strong></article>
+                <article class="task-insight-metric"><span>Total Tree Growth</span><strong id="task-insights-total-growth">0</strong></article>
+              </div>
+              <p class="task-growth-note" id="task-growth-note">Focus and task points follow the selected range. Total tree growth is cumulative across your garden.</p>
+              <ol class="focus-chart task-completion-chart" id="task-completion-chart" aria-label="Task completions by date"></ol>
+              <p class="insight-inline-empty" id="task-completion-empty" hidden>No tasks were completed in this period yet.</p>
             </section>
 
             <section class="insight-card trees-analytics-card" aria-labelledby="your-trees-title">

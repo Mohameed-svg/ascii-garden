@@ -20,6 +20,7 @@
     <script src="tasks.js" defer></script>
     <script src="insights.js" defer></script>
     <script src="main.js" defer></script>
+    <script src="focus-sounds.js" defer></script>
   </head>
   <body>
     <div class="page-shell">
@@ -147,6 +148,52 @@
               <p class="growth-hint" id="growth-hint">Cada minuto completo de foco rende 1 ponto.</p>
             </div>
           </div>
+
+          <section class="focus-sounds-panel" aria-labelledby="focus-sounds-title">
+            <div class="focus-sounds-heading">
+              <div>
+                <p class="caption-label">OPTIONAL LISTENING</p>
+                <h3 id="focus-sounds-title">Focus sounds</h3>
+              </div>
+              <div class="sound-playback-indicator" id="sound-playback-indicator" data-state="stopped">
+                <span class="sound-indicator-dot" aria-hidden="true"></span>
+                <span id="sound-state-label">OFF</span>
+              </div>
+            </div>
+
+            <div class="sound-controls">
+              <div class="sound-track-identity" aria-live="polite">
+                <span class="sound-track-index" id="sound-track-index" aria-hidden="true">01</span>
+                <div>
+                  <p class="sound-track-name" id="sound-track-name">Lo-fi Garden</p>
+                  <p class="sound-track-category" id="sound-track-category">WARM KEYS · 66 BPM</p>
+                </div>
+              </div>
+
+              <label class="sound-environment-label" for="sound-environment">
+                Environment
+                <select id="sound-environment">
+                  <option value="lofi-garden">Lo-fi Garden</option>
+                  <option value="rainy-window">Rainy Window</option>
+                  <option value="forest-ambience">Forest Ambience</option>
+                </select>
+              </label>
+
+              <div class="sound-transport" role="group" aria-label="Focus sounds playback controls">
+                <button class="button button-primary sound-toggle" id="sound-toggle" type="button">Play</button>
+                <button class="button button-quiet sound-off" id="sound-off" type="button">Turn off</button>
+              </div>
+
+              <label class="sound-volume-label" for="sound-volume">
+                <span>Volume <output id="sound-volume-value" for="sound-volume">35%</output></span>
+                <input id="sound-volume" type="range" min="0" max="100" step="1" value="35" />
+              </label>
+            </div>
+
+            <p class="sound-player-status" id="sound-player-status" role="status" aria-live="polite">
+              Audio is off. Choose an environment and press Play whenever you’re ready.
+            </p>
+          </section>
 
           <p class="milestone-message" id="milestone-message" role="status" aria-live="polite" hidden></p>
 

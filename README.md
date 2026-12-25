@@ -25,8 +25,10 @@ There is no package installation or build step.
 | `main.js` | Binary tree art, tree library, timer, growth, onboarding, history, and LocalStorage. |
 | `tasks.js` | Task reward rules, validation, completion protection, and additive profile task migration. |
 | `insights.js` | Pure, local calculations for focus history, activity patterns, comparisons, task rewards, and tree summaries. |
+| `focus-sounds.js` | Optional Web Audio ambience player with original, procedural sound loops and separate sound preferences. |
 | `tests/insights.test.js` | Automated analytics checks using simulated session records. |
 | `tests/tasks.test.js` | Automated task, reward, archive, and profile preservation checks using simulated data. |
+| `tests/focus-sounds.test.js` | Audio runtime lifecycle checks using a simulated Web Audio context. |
 | `preview-ancient-oak.html` | Standalone gallery of the five Ancient Oak binary growth stages. |
 | `favicon.svg` | Small terminal-inspired browser icon. |
 | `sitemap.xml` | Canonical homepage URL for search crawlers. |
@@ -51,9 +53,11 @@ Run the automated Insights calculations and check JavaScript syntax:
 ```sh
 node --test tests/insights.test.js
 node --test tests/tasks.test.js
+node --test tests/focus-sounds.test.js
 node --check insights.js
 node --check tasks.js
 node --check main.js
+node --check focus-sounds.js
 ```
 
 With the HTTP server running, manually check these flows in a browser:
@@ -69,6 +73,10 @@ With the HTTP server running, manually check these flows in a browser:
 9. Open `/main.html` and confirm it redirects to the canonical application.
 
 The analytics and task tests use Node.js's built-in test runner and never read or modify browser LocalStorage. Browser interface checks remain manual.
+
+## Focus Sounds
+
+Focus Sounds offers Lo-fi Garden, Rainy Window, and Forest Ambience. The sound loops are generated locally with the Web Audio API; the beta does not download or embed music or ambience files. Playback starts only after the user presses Play. Volume, selected environment, and the audio preference are stored separately from garden progress, and a page reload never resumes audio automatically.
 
 ## Insights
 

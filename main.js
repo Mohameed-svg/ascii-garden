@@ -911,15 +911,22 @@ const TREE_LIBRARY = [
     const completion = window.ASCII_GARDEN_TASKS.completeTaskRecord(task, Date.now());
     if (!completion.awarded || !task || !state.trees[task.treeId]) return;
     const now = Date.now();
+    const previousTasks = state.tasks;
+    const previousTreeProgress = state.trees[task.treeId];
     state.tasks = state.tasks.map((entry) => entry.id === taskId ? completion.task : entry);
-    if (editingTaskId === taskId) resetTaskForm();
     state.trees[task.treeId] = window.ASCII_GARDEN_TASKS.applyTreeReward(
       state.trees[task.treeId],
       completion.awardedPoints,
       STAGES
     );
+    if (!saveState()) {
+      state.tasks = previousTasks;
+      state.trees[task.treeId] = previousTreeProgress;
+      nodes.tasks.formStatus.textContent = 'Não foi possível salvar a tarefa concluída. Tente novamente quando o armazenamento estiver disponível.';
+      return;
+    }
+    if (editingTaskId === taskId) resetTaskForm();
     recentlyCompletedTaskId = taskId;
-    saveState();
     renderTasks();
     paint(now);
     renderInsights(now);
@@ -1326,9 +1333,13 @@ const TREE_LIBRARY = [
 
   const displayNextMilestone = () => {
     if (milestoneIsVisible || state.milestoneMessages.length === 0) return;
+    const message = state.milestoneMessages.shift();
+    if (!saveState()) {
+      state.milestoneMessages.unshift(message);
+      return;
+    }
     milestoneIsVisible = true;
-    nodes.milestone.textContent = state.milestoneMessages.shift();
-    saveState();
+    nodes.milestone.textContent = message;
     nodes.milestone.hidden = false;
     window.setTimeout(() => {
       nodes.milestone.hidden = true;
@@ -1341,6 +1352,8 @@ const TREE_LIBRARY = [
     const session = state.currentSession;
     if (!session) return;
     const reached = Math.floor(sessionElapsedMs(session, now) / MILESTONE_INTERVAL_MS);
+    const previousMilestonesShown = session.milestonesShown;
+    const previousMessageCount = state.milestoneMessages.length;
     let changed = false;
     while (session.milestonesShown < reached) {
       const milestoneNumber = session.milestonesShown + 1;
@@ -1349,9 +1362,13 @@ const TREE_LIBRARY = [
       changed = true;
     }
     if (changed) {
-      saveState();
-      displayNextMilestone();
+      if (!saveState()) {
+        session.milestonesShown = previousMilestonesShown;
+        state.milestoneMessages.length = previousMessageCount;
+        return;
+      }
     }
+    displayNextMilestone();
   };
 
   const selectTree = (treeId) => {
@@ -1409,6 +1426,7 @@ const TREE_LIBRARY = [
     if (!session) return;
     const now = Date.now();
     syncMilestones(now);
+    const previousState = JSON.parse(JSON.stringify(state));
     const durationMs = sessionElapsedMs(session, now);
     const tree = state.trees[session.treeId];
     const earnedPoints = pointGainForTime(tree, durationMs);
@@ -1430,7 +1448,14 @@ const TREE_LIBRARY = [
     nodes.status.dataset.completed = 'true';
     nodes.status.textContent = 'Sessão concluída. Bom trabalho.';
     nodes.status.dataset.state = 'complete';
-    saveState();
+    if (!saveState()) {
+      state = previousState;
+      nodes.status.dataset.completed = 'false';
+      paint(now);
+      nodes.status.dataset.state = 'error';
+      nodes.status.textContent = 'Não foi possível salvar a sessão. Ela continua ativa; tente finalizar novamente quando o armazenamento estiver disponível.';
+      return;
+    }
     renderHistory();
     paint(now);
     renderInsights(now);

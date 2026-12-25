@@ -11,7 +11,10 @@ function makeProfile() {
     onboardingComplete: true,
     totalFocusedMs: 900000,
     completedSessions: 3,
-    history: [{ id: 'session-1', durationMs: 300000 }],
+    history: [{
+      id: 'session-1', activity: 'Study', treeId: 'ancient-oak',
+      startedAt: 1700000000000, endedAt: 1700000300000, durationMs: 300000, points: 5
+    }],
     tasks: [{ id: 'task-1', title: 'Water the sapling' }],
     milestoneMessages: ['A milestone'],
     selectedTreeId: 'ancient-oak',
@@ -140,6 +143,49 @@ test('rejects invalid JSON-shape payloads and future format versions without cha
 
   assert.equal(engine.validateBackup({ ...envelope, formatVersion: 99 }).code, 'INCOMPATIBLE_VERSION');
   assert.deepEqual([...storage.values.entries()], original);
+});
+
+test('accepts the numeric millisecond timestamps written by completed focus sessions', () => {
+  const { engine } = installBrowser();
+  const backup = {
+    product: 'ascii-garden', formatVersion: 2, exportedAt: new Date().toISOString(),
+    storage: {
+      [PROFILE_KEY]: encoded(makeProfile()),
+      [SOUNDS_KEY]: encoded(makeSounds())
+    }
+  };
+
+  assert.equal(engine.validateBackup(backup).ok, true);
+});
+
+test('rejects invalid history timestamps and durations before changing storage', () => {
+  const originalProfile = encoded(makeProfile());
+  const originalSounds = encoded(makeSounds());
+  const { engine, storage } = installBrowser({
+    [PROFILE_KEY]: originalProfile,
+    [SOUNDS_KEY]: originalSounds
+  });
+  const invalidEntries = [
+    { ...makeProfile().history[0], startedAt: 'Infinity' },
+    { ...makeProfile().history[0], startedAt: 'not-a-date' },
+    { ...makeProfile().history[0], startedAt: 1e100 },
+    { ...makeProfile().history[0], endedAt: 1e100 },
+    { ...makeProfile().history[0], durationMs: Infinity },
+    { ...makeProfile().history[0], durationMs: -1 }
+  ];
+
+  for (const entry of invalidEntries) {
+    const profile = { ...makeProfile(), history: [entry] };
+    const backup = {
+      product: 'ascii-garden', formatVersion: 2, exportedAt: new Date().toISOString(),
+      storage: { [PROFILE_KEY]: encoded(profile), [SOUNDS_KEY]: encoded(makeSounds()) }
+    };
+
+    assert.equal(engine.validateBackup(backup).code, 'INVALID_PAYLOAD');
+    assert.equal(engine.restoreBackup(backup).code, 'INVALID_PAYLOAD');
+    assert.equal(storage.getItem(PROFILE_KEY), originalProfile);
+    assert.equal(storage.getItem(SOUNDS_KEY), originalSounds);
+  }
 });
 
 test('migrates v1 parsed profile and focusSounds fields into v2 key payloads', () => {

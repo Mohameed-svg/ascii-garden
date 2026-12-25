@@ -9,9 +9,20 @@
   const SOUNDS_KEY = 'ascii-garden.focus-sounds.v1';
   const STORAGE_KEYS = [PROFILE_KEY, SOUNDS_KEY];
   const ENVIRONMENTS = new Set(['lofi-garden', 'rainy-window', 'forest-ambience']);
+  const MAX_DATE_MS = 8.64e15;
 
   const failure = (code, message, details = {}) => ({ ok: false, code, error: message, ...details });
   const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isValidTimestamp = (value) => typeof value === 'number'
+    && Number.isFinite(value)
+    && value >= 0
+    && value <= MAX_DATE_MS;
+  const isValidHistoryEntry = (entry) => isRecord(entry)
+    && isValidTimestamp(entry.startedAt)
+    && isValidTimestamp(entry.endedAt)
+    && typeof entry.durationMs === 'number'
+    && Number.isFinite(entry.durationMs)
+    && entry.durationMs >= 0;
   const getStorage = () => {
     try {
       return root && root.localStorage;
@@ -27,7 +38,9 @@
     if (typeof value.onboardingComplete !== 'boolean') return 'Profile onboardingComplete must be a boolean.';
     if (!Number.isFinite(value.totalFocusedMs) || value.totalFocusedMs < 0) return 'Profile totalFocusedMs must be a non-negative finite number.';
     if (!Number.isInteger(value.completedSessions) || value.completedSessions < 0) return 'Profile completedSessions must be a non-negative integer.';
-    if (!Array.isArray(value.history) || !value.history.every(isRecord)) return 'Profile history must be an array of objects.';
+    if (!Array.isArray(value.history) || !value.history.every(isValidHistoryEntry)) {
+      return 'Profile history entries must contain valid startedAt and endedAt timestamps and a non-negative durationMs.';
+    }
     if (!Array.isArray(value.tasks) || !value.tasks.every(isRecord)) return 'Profile tasks must be an array of objects.';
     if (!Array.isArray(value.milestoneMessages) || !value.milestoneMessages.every((item) => typeof item === 'string')) {
       return 'Profile milestoneMessages must be an array of strings.';

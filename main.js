@@ -392,10 +392,46 @@ const TREE_LIBRARY = [
     summaryProgress: byId('summary-progress'),
     summaryProgressFill: byId('summary-progress-fill'),
     summaryProgressLabel: byId('summary-progress-label'),
-    summaryClose: byId('summary-close')
+    summaryClose: byId('summary-close'),
+    insights: {
+      period: byId('insights-period'),
+      empty: byId('insights-empty'),
+      emptyTitle: byId('insights-empty-title'),
+      emptyCopy: byId('insights-empty-copy'),
+      content: byId('insights-content'),
+      totalTime: byId('insight-total-time'),
+      totalTimeNote: byId('insight-total-time-note'),
+      sessions: byId('insight-sessions'),
+      average: byId('insight-average'),
+      days: byId('insight-days'),
+      chartMeta: byId('focus-chart-meta'),
+      chartDescription: byId('focus-chart-description'),
+      chart: byId('focus-chart'),
+      breakdown: byId('activity-breakdown'),
+      activityEmpty: byId('activity-empty'),
+      patternDay: byId('pattern-day'),
+      patternDayDetail: byId('pattern-day-detail'),
+      patternAverage: byId('pattern-average'),
+      patternStart: byId('pattern-start'),
+      patternStartDetail: byId('pattern-start-detail'),
+      activityAverages: byId('activity-averages'),
+      trees: byId('tree-insights'),
+      comparisonTime: byId('comparison-time'),
+      comparisonTimeChange: byId('comparison-time-change'),
+      comparisonSessions: byId('comparison-sessions'),
+      comparisonSessionsChange: byId('comparison-sessions-change'),
+      comparisonMessage: byId('comparison-message'),
+      weeklyDateRange: byId('weekly-date-range'),
+      weeklyTime: byId('weekly-time'),
+      weeklySessions: byId('weekly-sessions'),
+      weeklyHighlights: byId('weekly-highlights')
+    }
   };
   const treeCards = Array.from(document.querySelectorAll('.tree-card'));
-  if (Object.values(nodes).some((node) => !node) || treeCards.length !== TREE_LIBRARY.length) return;
+  if (Object.entries(nodes).some(([key, node]) => key !== 'insights' && !node)
+    || Object.values(nodes.insights).some((node) => !node)
+    || treeCards.length !== TREE_LIBRARY.length
+    || !window.ASCII_GARDEN_INSIGHTS) return;
   const treeIds = new Set(TREE_LIBRARY.map((tree) => tree.id));
   const treeById = (id) => TREE_LIBRARY.find((tree) => tree.id === id) || TREE_LIBRARY[0];
 
@@ -621,6 +657,239 @@ const TREE_LIBRARY = [
     }
   };
 
+  const insightDuration = (milliseconds) => {
+    if (!Number.isFinite(milliseconds) || milliseconds < 0) return '—';
+    const totalMinutes = Math.floor(milliseconds / 60_000);
+    if (totalMinutes < 1) return `${Math.floor(milliseconds / 1000)}s`;
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (hours && minutes) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+    if (hours) return `${hours}h`;
+    return `${minutes}m`;
+  };
+
+  const insightSignedValue = (value, suffix = '') => {
+    if (!Number.isFinite(value)) return '—';
+    const rounded = Math.round(value);
+    return `${rounded > 0 ? '+' : ''}${rounded}${suffix}`;
+  };
+
+  const insightDate = (date, options) => new Intl.DateTimeFormat('en', options).format(date);
+
+  const renderInsightChart = (insights) => {
+    const rows = insights.focusSeries;
+    const maxMs = Math.max(...rows.map((row) => row.totalMs), 0);
+    const periodId = insights.periodId;
+    const labelFor = (row) => {
+      if (periodId === '7d') return insightDate(row.startDate, { weekday: 'short' });
+      if (periodId === '30d') {
+        const sameDate = row.startDate.getMonth() === row.endDate.getMonth()
+          && row.startDate.getDate() === row.endDate.getDate();
+        return sameDate
+          ? insightDate(row.startDate, { month: 'short', day: 'numeric' })
+          : `${insightDate(row.startDate, { month: 'short', day: 'numeric' })}–${insightDate(row.endDate, { day: 'numeric' })}`;
+      }
+      return insightDate(row.startDate, { month: 'short', year: '2-digit' });
+    };
+    nodes.insights.chart.replaceChildren();
+    nodes.insights.chart.setAttribute('aria-label', periodId === 'all'
+      ? 'Monthly focus time, all time'
+      : periodId === '30d' ? 'Weekly focus time in the last 30 days' : 'Daily focus time in the last 7 days');
+    for (const row of rows) {
+      const item = document.createElement('li');
+      item.className = 'focus-chart-item';
+      if (row.totalMs > 0 && row.totalMs === maxMs) item.classList.add('is-peak');
+      const label = labelFor(row);
+      const value = insightDuration(row.totalMs);
+      item.setAttribute('aria-label', `${label}: ${value}, ${row.sessionCount} ${row.sessionCount === 1 ? 'session' : 'sessions'}`);
+      const top = document.createElement('span');
+      top.className = 'focus-chart-value';
+      top.textContent = value;
+      const track = document.createElement('span');
+      track.className = 'focus-chart-track';
+      track.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('span');
+      fill.className = 'focus-chart-fill';
+      fill.style.height = `${maxMs > 0 ? Math.max(3, (row.totalMs / maxMs) * 100) : 0}%`;
+      track.append(fill);
+      const caption = document.createElement('span');
+      caption.className = 'focus-chart-label';
+      caption.textContent = label;
+      item.append(top, track, caption);
+      nodes.insights.chart.append(item);
+    }
+  };
+
+  const renderInsightBreakdown = (activities) => {
+    nodes.insights.breakdown.replaceChildren();
+    nodes.insights.activityEmpty.hidden = activities.length > 0;
+    for (const activity of activities) {
+      const item = document.createElement('li');
+      item.className = 'activity-breakdown-item';
+      const heading = document.createElement('div');
+      heading.className = 'activity-breakdown-heading';
+      const name = document.createElement('span');
+      name.className = 'activity-breakdown-name';
+      name.textContent = activity.label;
+      const detail = document.createElement('span');
+      detail.className = 'activity-breakdown-detail';
+      detail.textContent = `${insightDuration(activity.totalMs)} · ${Math.round(activity.percent)}%`;
+      heading.append(name, detail);
+      const track = document.createElement('span');
+      track.className = 'activity-breakdown-track';
+      track.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('span');
+      fill.className = 'activity-breakdown-fill';
+      fill.style.width = `${Math.max(activity.totalMs > 0 ? 1 : 0, activity.percent)}%`;
+      track.append(fill);
+      item.setAttribute('aria-label', `${activity.label}: ${insightDuration(activity.totalMs)}, ${Math.round(activity.percent)} percent of focus time`);
+      item.append(heading, track);
+      nodes.insights.breakdown.append(item);
+    }
+  };
+
+  const renderTreeInsights = (trees) => {
+    const stageNames = Object.fromEntries(STAGES.map((stage) => [stage.id, stage.name]));
+    const ordered = [...trees].sort((a, b) => (b.focusedMs || 0) - (a.focusedMs || 0));
+    nodes.insights.trees.replaceChildren();
+    for (const tree of ordered) {
+      const card = document.createElement('article');
+      card.className = 'tree-insight-item';
+      const top = document.createElement('div');
+      top.className = 'tree-insight-top';
+      const identity = document.createElement('div');
+      const name = document.createElement('h4');
+      name.textContent = tree.name;
+      const stage = document.createElement('p');
+      stage.textContent = stageNames[tree.stageId] || 'Stage unavailable';
+      identity.append(name, stage);
+      const points = document.createElement('span');
+      points.className = 'tree-insight-points';
+      points.textContent = `${tree.points === null ? '—' : tree.points} pts`;
+      top.append(identity, points);
+      const metrics = document.createElement('div');
+      metrics.className = 'tree-insight-metrics';
+      const time = document.createElement('span');
+      time.textContent = `${tree.focusedMs === null ? '—' : insightDuration(tree.focusedMs)} focused`;
+      const share = document.createElement('span');
+      share.textContent = tree.focusSharePercent === null ? 'Share unavailable' : `${Math.round(tree.focusSharePercent)}% of tree focus`;
+      metrics.append(time, share);
+      card.append(top, metrics);
+      nodes.insights.trees.append(card);
+    }
+  };
+
+  const renderWeeklyReport = (weekly, now) => {
+    const today = new Date(now);
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+    nodes.insights.weeklyDateRange.textContent = `WEEK OF ${insightDate(monday, { month: 'short', day: 'numeric' }).toUpperCase()}`;
+    nodes.insights.weeklyTime.textContent = insightDuration(weekly.totalFocusMs);
+    nodes.insights.weeklySessions.textContent = String(weekly.sessions);
+    nodes.insights.weeklyHighlights.replaceChildren();
+    const highlightData = [];
+    const topActivity = weekly.activities[0];
+    if (topActivity) highlightData.push(['Most practiced activity', `${topActivity.label} · ${insightDuration(topActivity.totalMs)}`]);
+    const topDay = Math.max(...weekly.days.map((day) => day.totalMs), 0);
+    if (topDay > 0) {
+      const day = weekly.days.find((entry) => entry.totalMs === topDay);
+      highlightData.push(['Most focused day', `${insightDate(day.date, { weekday: 'long' })} · ${insightDuration(day.totalMs)}`]);
+    }
+    const treesWithPoints = weekly.trees.filter((tree) => tree.sessionsWithPoints > 0).sort((a, b) => b.points - a.points);
+    if (treesWithPoints.length) {
+      const top = treesWithPoints[0];
+      const tree = treeById(top.treeId);
+      highlightData.push(['Most points received', `${tree.name} · ${top.points} ${top.points === 1 ? 'point' : 'points'}`]);
+    } else if (weekly.sessions) {
+      highlightData.push(['Tree points', 'Not recorded in these sessions']);
+    }
+    if (!highlightData.length) highlightData.push(['This week', 'Your completed sessions will appear here.']);
+    for (const [labelText, valueText] of highlightData) {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = labelText;
+      const value = document.createElement('strong');
+      value.textContent = valueText;
+      item.append(label, value);
+      nodes.insights.weeklyHighlights.append(item);
+    }
+  };
+
+  const renderInsights = (now = Date.now()) => {
+    const api = window.ASCII_GARDEN_INSIGHTS;
+    const result = api.buildInsights(state.history, state.trees, TREE_LIBRARY, nodes.insights.period.value, now);
+    const hasValidHistory = result.validHistoryCount > 0;
+    nodes.insights.empty.hidden = hasValidHistory;
+    nodes.insights.content.hidden = !hasValidHistory;
+    if (!hasValidHistory) {
+      const hasStoredEntries = Array.isArray(state.history) && state.history.length > 0;
+      nodes.insights.emptyTitle.textContent = hasStoredEntries ? 'Your saved history has limited details.' : 'Your garden is just beginning.';
+      nodes.insights.emptyCopy.textContent = hasStoredEntries
+        ? 'There is not enough complete session data to calculate insights yet.'
+        : 'Complete your first focus session to discover your insights.';
+      return;
+    }
+
+    nodes.insights.totalTime.textContent = insightDuration(result.totalFocusMs);
+    nodes.insights.totalTimeNote.textContent = result.periodId === 'all' ? 'across saved sessions' : 'in selected period';
+    nodes.insights.sessions.textContent = String(result.completedSessions);
+    nodes.insights.average.textContent = insightDuration(result.averageSessionMs);
+    nodes.insights.days.textContent = String(result.focusDays);
+    if (result.undatedHistoryCount && result.periodId === 'all') {
+      nodes.insights.totalTimeNote.textContent = 'includes sessions without saved dates';
+    }
+    nodes.insights.chartMeta.textContent = result.periodId === 'all' ? 'MONTHLY FOCUS' : result.periodId === '30d' ? 'WEEKLY TOTAL' : 'DAILY FOCUS';
+    nodes.insights.chartDescription.textContent = result.periodId === 'all'
+      ? 'Recorded focus time grouped by calendar month.'
+      : result.periodId === '30d' ? 'Recorded focus time grouped by calendar week.' : 'Recorded focus time for each of the last seven local days.';
+    renderInsightChart(result);
+    renderInsightBreakdown(result.activityBreakdown);
+
+    const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    nodes.insights.patternDay.textContent = result.patterns.mostFocusedDays.length
+      ? result.patterns.mostFocusedDays.map((day) => weekdays[day.weekdayIndex]).join(' · ')
+      : '—';
+    nodes.insights.patternDayDetail.textContent = result.patterns.highestWeekdayMs > 0
+      ? `${insightDuration(result.patterns.highestWeekdayMs)} recorded on each listed day`
+      : 'Waiting for dated sessions';
+    nodes.insights.patternAverage.textContent = insightDuration(result.averageSessionMs);
+    nodes.insights.patternStart.textContent = result.patterns.commonStartTimes.length
+      ? result.patterns.commonStartTimes.map((bucket) => bucket.label).join(' · ')
+      : '—';
+    nodes.insights.patternStartDetail.textContent = result.patterns.sessionsWithStartTimes
+      ? `Most common across ${result.patterns.sessionsWithStartTimes} saved start ${result.patterns.sessionsWithStartTimes === 1 ? 'time' : 'times'}`
+      : 'No reliable saved start times';
+    nodes.insights.activityAverages.replaceChildren();
+    for (const activity of result.patterns.averageByActivity) {
+      const item = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = activity.label;
+      const average = document.createElement('strong');
+      average.textContent = insightDuration(activity.averageMs);
+      item.append(name, average);
+      nodes.insights.activityAverages.append(item);
+    }
+
+    renderTreeInsights(result.trees);
+    const comparison = result.comparison;
+    const hasComparison = comparison.currentSessions > 0 || comparison.previousSessions > 0;
+    nodes.insights.comparisonTime.textContent = hasComparison
+      ? `${comparison.focusDeltaMs > 0 ? '+' : comparison.focusDeltaMs < 0 ? '−' : ''}${insightDuration(Math.abs(comparison.focusDeltaMs))}`
+      : '—';
+    nodes.insights.comparisonTimeChange.textContent = comparison.focusChangePercent === null
+      ? comparison.previousSessions ? 'No percentage available' : 'No earlier sessions to compare'
+      : `${insightSignedValue(comparison.focusChangePercent, '%')} vs previous period`;
+    nodes.insights.comparisonSessions.textContent = hasComparison ? insightSignedValue(comparison.sessionDelta) : '—';
+    nodes.insights.comparisonSessionsChange.textContent = comparison.sessionChangePercent === null
+      ? comparison.previousSessions ? 'No percentage available' : 'No earlier sessions to compare'
+      : `${insightSignedValue(comparison.sessionChangePercent, '%')} vs previous period`;
+    if (!hasComparison) nodes.insights.comparisonMessage.textContent = 'There is not enough dated history to compare these periods yet.';
+    else if (comparison.trend === 'no-focus') nodes.insights.comparisonMessage.textContent = 'No focus sessions were recorded in either seven-day period.';
+    else if (comparison.trend === 'more') nodes.insights.comparisonMessage.textContent = 'More focus time than the previous seven-day period.';
+    else if (comparison.trend === 'less') nodes.insights.comparisonMessage.textContent = 'Less focus time than the previous seven-day period. Every pace can be part of a growing habit.';
+    else nodes.insights.comparisonMessage.textContent = 'Similar focus activity across both seven-day periods.';
+    renderWeeklyReport(result.weekly, now);
+  };
+
   const paint = (now = Date.now()) => {
     const current = state.currentSession;
     const currentElapsed = sessionElapsedMs(current, now);
@@ -820,6 +1089,7 @@ const TREE_LIBRARY = [
     saveState();
     renderHistory();
     paint(now);
+    renderInsights(now);
     showSessionSummary(session, durationMs, earnedPoints);
   };
 
@@ -842,6 +1112,7 @@ const TREE_LIBRARY = [
   });
   nodes.onboardingDialog.addEventListener('cancel', (event) => event.preventDefault());
   nodes.summaryClose.addEventListener('click', () => nodes.summaryDialog.close());
+  nodes.insights.period.addEventListener('change', () => renderInsights());
 
   renderHistory();
   if (state.currentSession) {
@@ -851,6 +1122,7 @@ const TREE_LIBRARY = [
   }
   displayNextMilestone();
   paint();
+  renderInsights();
   if (!state.onboardingComplete) {
     nodes.onboardingDialog.showModal();
     showWelcome();

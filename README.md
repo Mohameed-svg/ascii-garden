@@ -23,6 +23,8 @@ There is no package installation or build step.
 | `main.html` | Compatibility redirect to `index.html` for existing links. |
 | `style.css` | Application layout, visual styles, and responsive rules. |
 | `main.js` | Binary tree art, tree library, timer, growth, onboarding, history, and LocalStorage. |
+| `insights.js` | Pure, local calculations for focus history, activity patterns, comparisons, and tree summaries. |
+| `tests/insights.test.js` | Automated analytics checks using simulated session records. |
 | `preview-ancient-oak.html` | Standalone gallery of the five Ancient Oak binary growth stages. |
 | `favicon.svg` | Small terminal-inspired browser icon. |
 | `sitemap.xml` | Canonical homepage URL for search crawlers. |
@@ -42,9 +44,11 @@ Then open <http://localhost:8000/>. The optional art gallery is at <http://local
 
 ## Test
 
-Check JavaScript syntax:
+Run the automated Insights calculations and check JavaScript syntax:
 
 ```sh
+node --test tests/insights.test.js
+node --check insights.js
 node --check main.js
 ```
 
@@ -58,7 +62,11 @@ With the HTTP server running, manually check these flows in a browser:
 6. Start a session and reload while it is active; confirm the timer restores from timestamps.
 7. Open `/main.html` and confirm it redirects to the canonical application.
 
-This repository does not include a test framework or automated browser suite.
+The analytics tests use Node.js's built-in test runner and never read or modify browser LocalStorage. Browser interface checks remain manual.
+
+## Insights
+
+The Insights section calculates time-range totals, session counts, daily or monthly focus charts, activity shares, time patterns, period comparisons, and a weekly report from completed sessions saved in this browser. Active and paused sessions are not included. Cumulative tree cards use the existing per-tree totals and are kept separate from history-based totals, so the same focus time is not added twice. No analytics data is sent to a remote service.
 
 ## Publish on Netlify
 

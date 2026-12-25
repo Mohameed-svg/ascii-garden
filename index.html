@@ -17,6 +17,7 @@
     <title>ASCII Garden — Focus, Grow and Cultivate Your Digital Garden</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="style.css" />
+    <script src="insights.js" defer></script>
     <script src="main.js" defer></script>
   </head>
   <body>
@@ -31,6 +32,7 @@
           <a href="#garden">Garden</a>
           <a href="#focus">Focus</a>
           <a href="#library">Library</a>
+          <a href="#insights">Insights</a>
         </nav>
         <span class="header-note"><span class="status-dot" aria-hidden="true"></span> um espaço para cultivar atenção</span>
       </header>
@@ -163,6 +165,93 @@
           </div>
           <p class="history-empty" id="history-empty">Suas sessões concluídas vão aparecer aqui.</p>
           <ol class="history-list" id="history-list" aria-label="Histórico de sessões"></ol>
+        </section>
+
+        <section class="insights-panel" id="insights" aria-labelledby="insights-title">
+          <div class="section-heading insights-heading">
+            <div>
+              <p class="eyebrow">YOUR PRACTICE, OVER TIME</p>
+              <h2 id="insights-title">INSIGHTS</h2>
+              <p class="insights-subtitle">Understand your growth.</p>
+            </div>
+            <label class="insights-period-label" for="insights-period">
+              <span>TIME RANGE</span>
+              <select id="insights-period">
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="all">All Time</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="insights-empty" id="insights-empty" role="status" hidden>
+            <span class="insights-empty-mark" aria-hidden="true">[+]</span>
+            <div>
+              <h3 id="insights-empty-title">Your garden is just beginning.</h3>
+              <p id="insights-empty-copy">Complete your first focus session to discover your insights.</p>
+            </div>
+            <a class="button button-primary" href="#focus">Start a focus session <span aria-hidden="true">→</span></a>
+          </div>
+
+          <div class="insights-content" id="insights-content">
+            <div class="insights-metrics" aria-label="Focus summary">
+              <article class="insight-metric"><p>Total Focus Time</p><strong id="insight-total-time">0m</strong><span id="insight-total-time-note">in selected period</span></article>
+              <article class="insight-metric"><p>Completed Sessions</p><strong id="insight-sessions">0</strong><span>sessions in selected period</span></article>
+              <article class="insight-metric"><p>Average Session</p><strong id="insight-average">—</strong><span>per completed session</span></article>
+              <article class="insight-metric"><p>Focus Days</p><strong id="insight-days">0</strong><span>days with recorded focus</span></article>
+            </div>
+
+            <div class="insights-grid insights-primary-grid">
+              <section class="insight-card focus-activity-card" aria-labelledby="focus-activity-title">
+                <div class="insight-card-heading"><div><p class="eyebrow">A VIEW OF YOUR RHYTHM</p><h3 id="focus-activity-title">FOCUS ACTIVITY</h3></div><span class="insight-card-meta" id="focus-chart-meta">DAILY FOCUS</span></div>
+                <p class="insight-description" id="focus-chart-description">Focused time recorded on each day.</p>
+                <ol class="focus-chart" id="focus-chart" aria-label="Focus time per day"></ol>
+              </section>
+
+              <section class="insight-card activity-breakdown-card" aria-labelledby="activity-breakdown-title">
+                <div class="insight-card-heading"><div><p class="eyebrow">WHERE YOUR TIME WENT</p><h3 id="activity-breakdown-title">ACTIVITY BREAKDOWN</h3></div></div>
+                <p class="insight-description">Share of recorded focus time by activity.</p>
+                <ol class="activity-breakdown" id="activity-breakdown" aria-label="Focus time by activity"></ol>
+                <p class="insight-inline-empty" id="activity-empty" hidden>No completed activities in this period yet.</p>
+              </section>
+            </div>
+
+            <section class="insight-card patterns-card" aria-labelledby="patterns-title">
+              <div class="insight-card-heading"><div><p class="eyebrow">OBSERVED IN YOUR HISTORY</p><h3 id="patterns-title">FOCUS PATTERNS</h3></div><span class="insight-card-meta">PERSONAL HISTORY</span></div>
+              <div class="patterns-grid">
+                <article class="pattern-item"><span>Most Focused Day</span><strong id="pattern-day">—</strong><small id="pattern-day-detail">Waiting for dated sessions</small></article>
+                <article class="pattern-item"><span>Average Session Duration</span><strong id="pattern-average">—</strong><small>Across completed sessions</small></article>
+                <article class="pattern-item"><span>Common Start Time</span><strong id="pattern-start">—</strong><small id="pattern-start-detail">Based on saved start times</small></article>
+              </div>
+              <div class="activity-average-wrap"><p class="caption-label">AVERAGE SESSION BY ACTIVITY</p><ul class="activity-averages" id="activity-averages"></ul></div>
+              <p class="insight-footnote">These are patterns in recorded sessions, not a measure of work quality or concentration.</p>
+            </section>
+
+            <section class="insight-card trees-analytics-card" aria-labelledby="your-trees-title">
+              <div class="insight-card-heading"><div><p class="eyebrow">A GARDEN GROWN OVER TIME</p><h3 id="your-trees-title">YOUR TREES</h3></div><span class="insight-card-meta">ALL TIME</span></div>
+              <p class="insight-description">Cumulative growth for each tree, based on its saved garden totals.</p>
+              <div class="tree-insights" id="tree-insights"></div>
+            </section>
+
+            <div class="insights-grid insights-bottom-grid">
+              <section class="insight-card comparison-card" aria-labelledby="comparison-title">
+                <div class="insight-card-heading"><div><p class="eyebrow">A GENTLE LOOK BACK</p><h3 id="comparison-title">SEVEN-DAY COMPARISON</h3></div></div>
+                <p class="insight-description">Last 7 days compared with the 7 days before.</p>
+                <div class="comparison-values">
+                  <div><span>Focus time</span><strong id="comparison-time">—</strong><small id="comparison-time-change"></small></div>
+                  <div><span>Sessions</span><strong id="comparison-sessions">—</strong><small id="comparison-sessions-change"></small></div>
+                </div>
+                <p class="comparison-message" id="comparison-message"></p>
+              </section>
+
+              <section class="insight-card weekly-report-card" aria-labelledby="weekly-report-title">
+                <div class="insight-card-heading"><div><p class="eyebrow">THIS WEEK, SO FAR</p><h3 id="weekly-report-title">WEEKLY REPORT</h3></div><span class="insight-card-meta" id="weekly-date-range">LOCAL WEEK</span></div>
+                <div class="weekly-summary"><div><span>Focus time</span><strong id="weekly-time">0m</strong></div><div><span>Sessions</span><strong id="weekly-sessions">0</strong></div></div>
+                <ul class="weekly-highlights" id="weekly-highlights"></ul>
+              </section>
+            </div>
+          </div>
+          <p class="insights-privacy">Your insights are calculated locally using your browser data.</p>
         </section>
       </main>
 

@@ -1684,6 +1684,13 @@ h1 {
   border-top-color: var(--line);
   scroll-margin-top: 96px;
 }
+.backup-panel {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 35px 0 42px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 96px;
+}
 .insights-subtitle { color: #b4c2b7; }
 .insights-period-label { color: #a1afa4; }
 .insights-period-label select {
@@ -1895,7 +1902,8 @@ h1 {
   .tree-caption > div, .tree-caption > .growth { padding-top: 10px; }
   .tree-caption h2 { font-size: 14px; }
   .growth-value { font-size: 10px; }
-  .library-panel, .focus-panel, .tasks-panel, .history-panel, .insights-panel { scroll-margin-top: 125px; }
+  .library-panel, .focus-panel, .tasks-panel, .history-panel, .insights-panel, .backup-panel { scroll-margin-top: 125px; }
+  .backup-panel { padding: 27px 0 32px; }
   .library-panel { margin-top: 0; padding: 25px 0 40px; }
   .section-heading { align-items: flex-end; gap: 10px; }
   .section-heading h2 { font-size: 22px; }

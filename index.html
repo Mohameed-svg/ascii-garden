@@ -17,10 +17,13 @@
     <title>ASCII Garden — Focus, Grow and Cultivate Your Digital Garden</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="backup-ui.css" />
     <script src="tasks.js" defer></script>
     <script src="insights.js" defer></script>
     <script src="main.js" defer></script>
     <script src="focus-sounds.js" defer></script>
+    <script src="backup-engine.js" defer></script>
+    <script src="backup-ui.js" defer></script>
   </head>
   <body>
     <div class="page-shell">
@@ -36,6 +39,7 @@
           <a href="#tasks">Tasks</a>
           <a href="#library">Library</a>
           <a href="#insights">Insights</a>
+          <a href="#backup-management">Dados</a>
         </nav>
         <span class="header-note"><span class="status-dot" aria-hidden="true"></span> um espaço para cultivar atenção</span>
       </header>
@@ -376,6 +380,7 @@
           </div>
           <p class="insights-privacy">Your insights are calculated locally using your browser data.</p>
         </section>
+        <section class="backup-panel" id="backup-management" aria-label="Backup e restauração"></section>
       </main>
 
       <footer class="site-footer">
@@ -442,5 +447,13 @@
       </div>
       <button class="button button-primary summary-close" id="summary-close" type="button" autofocus>Back to garden</button>
     </dialog>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const container = document.getElementById('backup-management');
+        if (container && window.ASCIIgardenBackupUI && window.ASCIIgardenBackup) {
+          window.ASCIIgardenBackupUI.mount(container, window.ASCIIgardenBackup);
+        }
+      });
+    </script>
   </body>
 </html>

@@ -1487,6 +1487,31 @@ const TREE_LIBRARY = [
   nodes.summaryClose.addEventListener('click', () => nodes.summaryDialog.close());
   nodes.insights.period.addEventListener('change', () => renderInsights());
 
+  const primaryNavLinks = Array.from(document.querySelectorAll('.primary-nav a[href^="#"]'));
+  const primaryNavSections = primaryNavLinks
+    .map((link) => ({ link, section: document.getElementById(link.hash.slice(1)) }))
+    .filter(({ section }) => section);
+  const setActiveNavigation = (sectionId) => {
+    for (const { link, section } of primaryNavSections) {
+      if (section.id === sectionId) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  for (const { link, section } of primaryNavSections) {
+    link.addEventListener('click', () => setActiveNavigation(section.id));
+  }
+  const initialNavTarget = primaryNavSections.find(({ section }) => section.id === window.location.hash.slice(1));
+  setActiveNavigation(initialNavTarget?.section.id || 'garden');
+  if ('IntersectionObserver' in window) {
+    const navObserver = new IntersectionObserver((entries) => {
+      const visibleSections = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
+      if (visibleSections[0]) setActiveNavigation(visibleSections[0].target.id);
+    }, { rootMargin: '-14% 0px -68% 0px', threshold: 0 });
+    for (const { section } of primaryNavSections) navObserver.observe(section);
+  }
+
   renderTaskTreeOptions();
   renderTaskRewardPreview();
   renderTasks();

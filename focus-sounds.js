@@ -240,6 +240,8 @@
     let playback = 'stopped';
     let context = null;
     let outputGain = null;
+    let analyser = null;
+    let frequencyData = null;
     let activeTrack = null;
     const onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : () => {};
 
@@ -253,18 +255,40 @@
         volume,
         playback,
         contextState: context ? context.state : 'closed',
+        visualizerSupported: Boolean(analyser && frequencyData),
         supported: typeof AudioContextClass === 'function'
       });
+    }
+
+    function getAudioLevels(bucketCount = 18) {
+      if (playback !== 'playing' || !context || !analyser || !frequencyData) return null;
+      analyser.getByteFrequencyData(frequencyData);
+      const count = Math.max(1, Math.min(32, Math.floor(Number(bucketCount) || 18)));
+      const levels = [];
+      for (let bucket = 0; bucket < count; bucket += 1) {
+        const start = Math.floor((bucket / count) * frequencyData.length);
+        const end = Math.max(start + 1, Math.floor(((bucket + 1) / count) * frequencyData.length));
+        let total = 0;
+        for (let index = start; index < end; index += 1) total += frequencyData[index];
+        levels.push(total / (end - start) / 255);
+      }
+      return levels;
     }
 
     async function disposeContext() {
       const oldContext = context;
       const oldTrack = activeTrack;
       const oldOutputGain = outputGain;
+      const oldAnalyser = analyser;
       context = null;
       outputGain = null;
+      analyser = null;
+      frequencyData = null;
       activeTrack = null;
       if (oldTrack) oldTrack.stop();
+      if (oldAnalyser) {
+        try { oldAnalyser.disconnect(); } catch {}
+      }
       if (oldOutputGain) {
         try { oldOutputGain.disconnect(); } catch {}
       }
@@ -283,8 +307,17 @@
       try {
         context = new AudioContextClass();
         outputGain = context.createGain();
+        analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : null;
         outputGain.gain.value = volume;
-        outputGain.connect(context.destination);
+        if (analyser) {
+          analyser.fftSize = 128;
+          analyser.smoothingTimeConstant = 0.82;
+          frequencyData = new Uint8Array(analyser.frequencyBinCount);
+          outputGain.connect(analyser);
+          analyser.connect(context.destination);
+        } else {
+          outputGain.connect(context.destination);
+        }
         activeTrack = createTrack(context);
         ENVIRONMENTS[environmentId].build(context, activeTrack, outputGain);
         await context.resume();
@@ -345,7 +378,7 @@
       return getState();
     }
 
-    return Object.freeze({ getState, start, pause, resume, stop, selectEnvironment, setVolume });
+    return Object.freeze({ getState, getAudioLevels, start, pause, resume, stop, selectEnvironment, setVolume });
   }
 
   function readPreferences(storage) {
@@ -374,7 +407,8 @@
       turnOff: document.getElementById('sound-off'),
       volume: document.getElementById('sound-volume'),
       volumeValue: document.getElementById('sound-volume-value'),
-      status: document.getElementById('sound-player-status')
+      status: document.getElementById('sound-player-status'),
+      visualizer: document.getElementById('sound-visualizer')
     };
     if (Object.values(elements).some((element) => !element)) return null;
 
@@ -443,6 +477,24 @@
       elements.volumeValue.value = `${Math.round(current.volume * 100)}%`;
       elements.volumeValue.textContent = `${Math.round(current.volume * 100)}%`;
       elements.turnOff.setAttribute('aria-pressed', String(preferences.preference === 'off' && current.playback === 'stopped'));
+      if (elements.visualizer) {
+        elements.visualizer.hidden = current.playback !== 'playing' || !current.visualizerSupported;
+      }
+    };
+    let visualizerFrame = null;
+    const renderVisualizer = () => {
+      visualizerFrame = null;
+      if (!elements.visualizer || runtime.getState().playback !== 'playing') return;
+      const levels = runtime.getAudioLevels(elements.visualizer.children.length);
+      if (!levels) {
+        elements.visualizer.hidden = true;
+        return;
+      }
+      elements.visualizer.hidden = false;
+      levels.forEach((level, index) => {
+        elements.visualizer.children[index].style.setProperty('--level', String(Math.max(.08, level)));
+      });
+      visualizerFrame = window.requestAnimationFrame(renderVisualizer);
     };
     const persistPlaybackPreference = (preference) => {
       preferences.preference = preference;
@@ -450,6 +502,8 @@
       render();
     };
     const handlePlaybackError = (error) => {
+      if (visualizerFrame !== null) window.cancelAnimationFrame(visualizerFrame);
+      visualizerFrame = null;
       setStatus(error instanceof Error ? error.message : 'Audio could not start. Please try again.', 'error');
       render();
     };
@@ -464,6 +518,12 @@
         savePreferences();
         setStatus(playback === 'playing' ? `${ENVIRONMENTS[preferences.environmentId].name} is paused.` : `${ENVIRONMENTS[preferences.environmentId].name} is playing independently of your focus timer.`, 'success');
         render();
+        if (runtime.getState().playback === 'playing' && visualizerFrame === null) {
+          visualizerFrame = window.requestAnimationFrame(renderVisualizer);
+        } else if (visualizerFrame !== null) {
+          window.cancelAnimationFrame(visualizerFrame);
+          visualizerFrame = null;
+        }
       } catch (error) {
         handlePlaybackError(error);
       }
@@ -471,6 +531,8 @@
 
     elements.turnOff.addEventListener('click', async () => {
       await runtime.stop();
+      if (visualizerFrame !== null) window.cancelAnimationFrame(visualizerFrame);
+      visualizerFrame = null;
       persistPlaybackPreference('off');
       setStatus('Audio is off. Your focus session and progress are unchanged.');
     });
@@ -482,6 +544,9 @@
         await runtime.selectEnvironment(preferences.environmentId);
         savePreferences();
         render();
+        if (runtime.getState().playback === 'playing' && visualizerFrame === null) {
+          visualizerFrame = window.requestAnimationFrame(renderVisualizer);
+        }
         if (wasPlaying) {
           setStatus(`${ENVIRONMENTS[preferences.environmentId].name} is playing.`, 'success');
         } else if (runtime.getState().playback === 'paused') {
@@ -505,6 +570,7 @@
     });
 
     render();
+    if (runtime.getState().playback === 'playing') visualizerFrame = window.requestAnimationFrame(renderVisualizer);
     if (preferences.preference === 'on') {
       setStatus('Ready when you are. Press Play to start; audio never starts automatically.');
     } else {

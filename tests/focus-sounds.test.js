@@ -44,6 +44,13 @@ class FakeAudioContext {
   createGain() { return this.addNode(new FakeAudioNode()); }
   createOscillator() { return this.addNode(new FakeAudioNode()); }
   createBiquadFilter() { return this.addNode(new FakeAudioNode()); }
+  createAnalyser() {
+    const node = this.addNode(new FakeAudioNode());
+    node.fftSize = 128;
+    node.frequencyBinCount = 64;
+    node.getByteFrequencyData = (data) => data.fill(96);
+    return node;
+  }
   createBufferSource() { return this.addNode(new FakeAudioNode()); }
   createBuffer(_channels, length) {
     const samples = new Float32Array(length);
@@ -66,6 +73,8 @@ test('all three original environments are available and playback waits for an ex
   await runtime.start('lofi-garden');
   assert.equal(runtime.getState().playback, 'playing');
   assert.equal(runtime.getState().contextState, 'running');
+  assert.equal(runtime.getAudioLevels(4).length, 4);
+  assert.ok(runtime.getAudioLevels(4).every((level) => level > 0));
   assert.ok(FakeAudioContext.instances[0].nodes.length >= 5);
   await runtime.stop();
 });
@@ -76,6 +85,7 @@ test('pause, resume, and volume update the active AudioContext', async () => {
   await runtime.start('lofi-garden');
   await runtime.pause();
   assert.equal(runtime.getState().playback, 'paused');
+  assert.equal(runtime.getAudioLevels(), null);
   assert.equal(runtime.getState().contextState, 'suspended');
 
   await runtime.resume();
@@ -115,6 +125,7 @@ test('changing environments while paused stops the old sound without starting a 
   assert.equal(previousContext.state, 'closed');
   assert.equal(runtime.getState().environmentId, 'rainy-window');
   assert.equal(runtime.getState().playback, 'stopped');
+  assert.equal(runtime.getAudioLevels(), null);
   assert.equal(FakeAudioContext.instances.length, 1);
 });
 

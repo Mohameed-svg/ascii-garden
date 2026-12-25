@@ -359,6 +359,7 @@ const TREE_LIBRARY = [
     stageName: byId('tree-stage-name'),
     stageLevel: byId('tree-stage-level'),
     progressStage: byId('progress-stage-name'),
+    progressTree: byId('progress-tree-name'),
     progressLevel: byId('progress-stage-level'),
     progressPoints: byId('progress-points'),
     progressNext: byId('progress-next-label'),
@@ -628,12 +629,23 @@ const TREE_LIBRARY = [
   const paintGrowth = (tree, points) => {
     const progress = getStageProgress(points);
     const level = String(STAGES.indexOf(progress.current) + 1).padStart(2, '0');
+    const artwork = tree.art[progress.current.id];
+    const artworkLines = artwork.split('\n');
+    const longestLine = Math.max(1, ...artworkLines.map((line) => line.length));
+    const artViewport = nodes.treeArt.parentElement;
+    const artHeightRatio = Number.parseFloat(window.getComputedStyle(artViewport).getPropertyValue('--art-height-ratio')) || .72;
+    const fontSize = Math.min(
+      artViewport.clientHeight * artHeightRatio / (artworkLines.length * 1.08),
+      artViewport.clientWidth * .92 / (longestLine * .6)
+    );
     nodes.treeSpecies.textContent = tree.name;
-    nodes.treeArt.textContent = tree.art[progress.current.id];
+    nodes.treeArt.textContent = artwork;
+    nodes.treeArt.style.fontSize = `${Math.max(3.5, Math.min(24, fontSize))}px`;
     nodes.treeArt.setAttribute('aria-label', `${tree.name}, estágio ${progress.current.name}, arte binária`);
     nodes.stageName.textContent = progress.current.name;
     nodes.stageLevel.textContent = level;
     nodes.progressStage.textContent = progress.current.name;
+    nodes.progressTree.textContent = tree.name;
     nodes.progressLevel.textContent = `LEVEL ${level}`;
     nodes.progressPoints.textContent = `${points} ${points === 1 ? 'ponto' : 'pontos'}`;
     nodes.progressNext.textContent = progress.next
@@ -658,6 +670,7 @@ const TREE_LIBRARY = [
       const selected = tree.id === selectedId;
       card.querySelector('.tree-preview').textContent = tree.art[stage.id];
       card.querySelector('.tree-card-stage').textContent = stage.name;
+      card.querySelector('.tree-card-points').textContent = `${progress.points + sessionGain} PTS`;
       card.querySelector('.tree-card-action').textContent = selected ? 'SELECTED' : 'SELECT TREE';
       card.classList.toggle('is-selected', selected);
       card.setAttribute('aria-pressed', String(selected));

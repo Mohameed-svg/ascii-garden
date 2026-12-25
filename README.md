@@ -25,6 +25,9 @@ There is no package installation or build step.
 | `main.js` | Binary tree art, tree library, timer, growth, onboarding, history, and LocalStorage. |
 | `preview-ancient-oak.html` | Standalone gallery of the five Ancient Oak binary growth stages. |
 | `favicon.svg` | Small terminal-inspired browser icon. |
+| `sitemap.xml` | Canonical homepage URL for search crawlers. |
+| `robots.txt` | Allows crawling and advertises the sitemap. |
+| `google*.html` | Existing Google Search Console ownership verification file; keep its exact name and content. |
 | `.gitignore` | Excludes local secrets, machine settings, and temporary files from Git. |
 
 ## Run locally
@@ -57,15 +60,27 @@ With the HTTP server running, manually check these flows in a browser:
 
 This repository does not include a test framework or automated browser suite.
 
-## Publish on Cloudflare Pages
+## Publish on Netlify
 
-Connect the repository to Cloudflare Pages and use these build settings:
+This is a static site with no build step. Publish the project root, the directory containing `index.html`:
 
-- **Framework preset:** None
-- **Build command:** leave blank (there is no build step)
-- **Build output directory:** `.` (the project root)
-- **Root directory:** the directory containing `index.html`
+- **Build command:** leave blank
+- **Publish directory:** `.`
+- **Entry point:** `index.html`
 
-Cloudflare Pages serves `index.html` from the root automatically. Do not set a functions directory or add backend bindings for this static beta. Deploy the files in this directory as-is; `main.html` remains available as a redirect for older links.
+Keep the project files at the published root so the relative CSS, JavaScript, favicon, sitemap, robots file, and existing Search Console verification file resolve correctly. `main.html` redirects older links to the site root.
+
+## Search engine discovery
+
+The canonical public URL is <https://ascii-garden.netlify.app/>. `index.html` declares this canonical URL and matching Open Graph URL. `sitemap.xml` contains only that public homepage; it deliberately omits the legacy redirect, the Ancient Oak art preview, and internal assets. `robots.txt` allows crawling and advertises the sitemap.
+
+To submit the site to Google Search Console:
+
+1. Add the URL-prefix property `https://ascii-garden.netlify.app/`.
+2. Choose HTML file verification. The project root already contains the verification file; keep its exact filename and contents at the published root, deploy it, and then complete verification in Search Console.
+3. Open the Sitemaps report for that property and submit `sitemap.xml`.
+4. Use URL Inspection to check the homepage after deployment. Sitemap submission helps discovery but does not guarantee crawling or indexing.
+
+Google documentation: [verify site ownership](https://support.google.com/webmasters/answer/9008080) and [submit a sitemap](https://support.google.com/webmasters/answer/7451001).
 
 Before publishing, make sure the files being committed do not include a local `.env`, credentials, or private browser data. The current application data is stored only in each visitor’s browser and is not sent to the site.

@@ -3,21 +3,32 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#050605" />
+    <meta name="theme-color" content="#070811" />
     <title>Ancient Oak — Binary Art Gallery</title>
     <style>
       :root {
+        --bg: #070811;
+        --surface: #101223;
+        --text: #f5f6ff;
+        --muted: #9da2ba;
+        --line: rgba(183, 191, 230, .16);
+        --cyan: #00f5d4;
+        --blue: #477bff;
+        --purple: #a78bfa;
         color-scheme: dark;
         font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-        background: #050605;
-        color: #e8ebe5;
+        background: var(--bg);
+        color: var(--text);
       }
       * { box-sizing: border-box; }
       body {
         min-width: 320px;
         min-height: 100vh;
         margin: 0;
-        background: radial-gradient(ellipse at 50% 35%, rgba(77, 91, 72, .11), transparent 48rem), #050605;
+        background:
+          radial-gradient(ellipse at 45% 32%, rgba(0, 245, 212, .08), transparent 48rem),
+          radial-gradient(ellipse at 100% 75%, rgba(167, 139, 250, .055), transparent 42rem),
+          var(--bg);
       }
       .preview-shell { width: min(100% - 48px, 1180px); margin: 0 auto; }
       .preview-header {
@@ -26,46 +37,46 @@
         align-items: center;
         justify-content: space-between;
         gap: 20px;
-        border-bottom: 1px solid #20241f;
+        border-bottom: 1px solid var(--line);
       }
-      .brand { color: #f0f2ee; font-size: 11px; letter-spacing: .13em; }
-      .brand span { color: #899484; }
-      .preview-index { color: #747a70; font-size: 9px; letter-spacing: .1em; }
+      .brand { color: var(--text); font-size: 11px; letter-spacing: .13em; }
+      .brand span { color: var(--cyan); }
+      .preview-index { color: var(--muted); font-size: 9px; letter-spacing: .1em; }
       main { padding: 42px 0 56px; }
-      .eyebrow { margin: 0; color: #858c81; font-size: 9px; letter-spacing: .18em; }
-      h1 { margin: 10px 0 0; color: #e9ece6; font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif; font-size: clamp(25px, 4vw, 38px); font-weight: 500; letter-spacing: -.05em; }
-      .subtitle { margin: 8px 0 0; color: #878d84; font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif; font-size: 13px; }
+      .eyebrow { margin: 0; color: var(--cyan); font-size: 9px; letter-spacing: .18em; }
+      h1 { margin: 10px 0 0; color: var(--text); font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif; font-size: clamp(25px, 4vw, 38px); font-weight: 500; letter-spacing: -.05em; }
+      .subtitle { margin: 8px 0 0; color: var(--muted); font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif; font-size: 13px; }
       .stage-nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 25px 0 19px; }
       .stage-nav a {
         min-height: 34px;
         display: inline-flex;
         align-items: center;
         padding: 0 11px;
-        border: 1px solid #292e29;
+        border: 1px solid var(--line);
         border-radius: 3px;
-        color: #aeb5aa;
+        color: var(--muted);
         font-size: 9px;
         text-decoration: none;
       }
-      .stage-nav a:hover, .stage-nav a:focus-visible { border-color: #819079; color: #f0f2ee; outline: none; }
+      .stage-nav a:hover, .stage-nav a:focus-visible { border-color: var(--cyan); color: var(--text); outline: none; box-shadow: 0 0 16px rgba(0, 245, 212, .08); }
       .art-gallery { display: grid; gap: 14px; }
-      .art-panel { min-width: 0; border: 1px solid #20251f; border-radius: 4px; background: rgba(255,255,255,.012); scroll-margin-top: 16px; }
-      .art-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 15px 18px 12px; border-bottom: 1px solid #1e221e; }
-      h2 { margin: 0; color: #e3e7df; font-size: 12px; font-weight: 400; }
-      .art-meta { color: #71786f; font-size: 9px; text-align: right; }
-      .art-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 12px 19px; scrollbar-color: #3d453a transparent; scrollbar-width: thin; }
+      .art-panel { min-width: 0; border: 1px solid var(--line); border-radius: 4px; background: linear-gradient(145deg, rgba(16, 18, 35, .88), rgba(10, 12, 25, .92)); scroll-margin-top: 16px; }
+      .art-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 15px 18px 12px; border-bottom: 1px solid var(--line); }
+      h2 { margin: 0; color: var(--text); font-size: 12px; font-weight: 400; }
+      .art-meta { color: var(--muted); font-size: 9px; text-align: right; }
+      .art-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 16px 12px 19px; scrollbar-color: rgba(71, 123, 255, .5) transparent; scrollbar-width: thin; }
       .oak-art {
         width: max-content;
         min-width: 100%;
         margin: 0;
-        color: #e7eae4;
+        color: #c7fff5;
         font: 400 clamp(8px, .9vw, 9px)/1.16 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
         letter-spacing: 0;
         text-align: center;
         white-space: pre;
-        text-shadow: 0 0 15px rgba(219,230,212,.1);
+        text-shadow: 0 0 15px rgba(0, 245, 212, .2), 0 0 27px rgba(71, 123, 255, .1);
       }
-      .preview-footer { display: flex; justify-content: space-between; gap: 16px; padding: 17px 0 0; color: #626960; font-size: 9px; letter-spacing: .04em; }
+      .preview-footer { display: flex; justify-content: space-between; gap: 16px; padding: 17px 0 0; color: #8790ae; font-size: 9px; letter-spacing: .04em; }
       @media (max-width: 600px) {
         .preview-shell { width: calc(100% - 28px); }
         .preview-header { min-height: 64px; }
